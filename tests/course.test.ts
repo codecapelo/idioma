@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { allSections, courses, listLessons, listSources, listUnits } from "../src/courses/index.ts";
-import type { Sentence } from "../src/courses/types.ts";
+import type { Scene, Sentence } from "../src/courses/types.ts";
 import {
   buildLesson,
   buildPractice,
@@ -43,8 +43,37 @@ function checkSentence(s: Sentence) {
   }
 }
 
+function checkScene(scene: Scene) {
+  assert.ok(scene.lines.length >= 4, "cena curta demais");
+  assert.equal(
+    scene.lines.filter((line) => line.gap).length,
+    2,
+    "precisa de duas falas com lacuna",
+  );
+  assert.equal(scene.questions.length, 2);
+  for (const { target, gap, gapWrong } of scene.lines) {
+    if (!gap) continue;
+    const parts = splitAtWord(target, gap);
+    assert.ok(parts, `lacuna "${gap}" ausente em "${target}"`);
+    assert.equal(new Set([gap, ...gapWrong!]).size, 3, target);
+    for (const wrong of gapWrong!) {
+      const filled: string = parts.before + wrong + parts.after;
+      assert.equal(compare(filled, [normalize(target)]), "wrong", `${wrong}: ${target}`);
+    }
+  }
+  for (const { ask, right, wrong } of scene.questions) {
+    assert.match(ask, /\?$/);
+    assert.equal(ask.includes("¿"), scene.asked === "target", ask);
+    assert.equal(new Set([right, ...wrong]).size, 3, ask);
+  }
+}
+
 function checkSolvable(e: Exercise) {
-  if (e.kind === "choice") {
+  if (e.kind === "scene") return;
+  if (e.kind === "reply" || e.kind === "question") {
+    assert.equal(e.options.length, 3);
+    assert.equal(e.options.filter((o) => grade(e, o) === "right").length, 1);
+  } else if (e.kind === "choice") {
     assert.equal(e.options.length, 4);
     assert.equal(e.options.filter((o) => grade(e, o) === "right").length, 1);
   } else if (e.kind === "gap") {
@@ -120,6 +149,8 @@ for (const course of courses) {
         assert.equal(new Set(values).size, values.length, `${side} repetido nas palavras`);
       }
       lesson.sentences.forEach(checkSentence);
+      assert.ok(lesson.scene, "falta a cena");
+      checkScene(lesson.scene);
     });
 
     test(`${course.id}/${lesson.id}: todo exercício tem solução`, () => {

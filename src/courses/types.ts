@@ -19,12 +19,28 @@ export type Sentence = {
   why?: string;
 };
 
+/** Uma fala da cena. Com `gap`, ela volta como exercício, com uma palavra a completar. */
+export type Line = Word & { who: string; gap?: string; gapWrong?: string[] };
+
+export type Question = { ask: string; right: string; wrong: string[] };
+
+/** A situação em que a lição acontece: um diálogo ou texto curto e perguntas sobre ele. */
+export type Scene = {
+  /** Onde e quem, em português. */
+  setting: string;
+  /** Idioma das perguntas: em português nos níveis A, no idioma estudado daí em diante. */
+  asked: "pt" | "target";
+  lines: Line[];
+  questions: Question[];
+};
+
 export type Lesson = {
   id: string;
   title: string;
   tip: { title: string; body: string };
   words: Word[];
   sentences: Sentence[];
+  scene?: Scene;
 };
 
 export type Unit = {

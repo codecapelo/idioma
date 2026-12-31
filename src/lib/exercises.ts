@@ -1,5 +1,14 @@
 import { listSources, type Source } from "../courses/index.ts";
-import type { Course, Lesson, Sentence, Topic, Word } from "../courses/types.ts";
+import type {
+  Course,
+  Lesson,
+  Line,
+  Question,
+  Scene,
+  Sentence,
+  Topic,
+  Word,
+} from "../courses/types.ts";
 import { compareSpoken } from "./spoken.ts";
 import { compare, normalize, splitAtWord, stripAccents, toTiles, type Verdict } from "./text.ts";
 
@@ -19,6 +28,8 @@ export type Exercise = { id: string } & (
       word: Word;
       options: string[];
       answer: string;
+      /** Uma frase em que a palavra aparece, para ela não vir solta. */
+      context?: Word;
     }
   | { kind: "match"; pairs: { itemId: string; word: Word }[]; left: number[]; right: number[] }
   | {
@@ -31,6 +42,24 @@ export type Exercise = { id: string } & (
       options: string[];
     }
   | { [K in Pieces]: { kind: K; itemId: string; sentence: Sentence; tiles: string[] } }[Pieces]
+  /** Ler e ouvir a cena, uma fala de cada vez. Não tem resposta. */
+  | { kind: "scene"; scene: Scene }
+  /** Completar uma fala da cena. */
+  | {
+      kind: "reply";
+      scene: Scene;
+      line: Line;
+      /** A fala anterior dá o contexto; na primeira fala, quem dá é a seguinte. */
+      previous?: Line;
+      next?: Line;
+      before: string;
+      after: string;
+      capitalized: boolean;
+      options: string[];
+      answer: string;
+    }
+  /** Uma pergunta sobre a cena. */
+  | { kind: "question"; scene: Scene; question: Question; options: string[]; answer: string }
   /** Repetir em voz alta. `hidden` esconde o texto até a pessoa pedir. */
   | { kind: "speak"; itemId: string; sentence: Sentence; hidden: boolean }
 );
@@ -49,6 +78,15 @@ export function shuffle<T>(items: readonly T[], rng: Rng = Math.random): T[] {
 const wordId = (lesson: Source, i: number) => `${lesson.id}:w${i}`;
 const sentenceId = (lesson: Source, i: number) => `${lesson.id}:s${i}`;
 
+const hasWord = (text: string, word: string) =>
+  ` ${normalize(text)} `.includes(` ${normalize(word)} `);
+
+/** A frase da lição em que a palavra aparece; o artigo não precisa vir junto. */
+function contextOf(source: Source, word: Word): Word | undefined {
+  const bare = word.target.replace(/^(el|la|los|las) /, "");
+  return [...source.sentences, ...(source.scene?.lines ?? [])].find((s) => hasWord(s.target, bare));
+}
+
 function choice(lesson: Source, i: number, from: "pt" | "target", rng: Rng): Exercise {
   const word = lesson.words[i];
   const side = from === "pt" ? "target" : "pt";
@@ -64,6 +102,38 @@ function choice(lesson: Source, i: number, from: "pt" | "target", rng: Rng): Exe
     word,
     options: shuffle([word, ...wrong], rng).map((w) => w[side]),
     answer: word[side],
+    context: contextOf(lesson, word),
+  };
+}
+
+function reply(lesson: Lesson, scene: Scene, line: Line, rng: Rng): Exercise {
+  const parts = line.gap && splitAtWord(line.target, line.gap);
+  if (!line.gap || !parts) throw new Error(`Lacuna "${line.gap}" não está em "${line.target}"`);
+  const index = scene.lines.indexOf(line);
+  return {
+    id: `${lesson.id}:reply${index}`,
+    kind: "reply",
+    scene,
+    line,
+    previous: scene.lines[index - 1],
+    next: index === 0 ? scene.lines[1] : undefined,
+    before: parts.before,
+    after: parts.after,
+    capitalized: parts.word[0] !== parts.word[0].toLowerCase(),
+    options: shuffle([line.gap, ...(line.gapWrong ?? [])], rng),
+    answer: line.gap,
+  };
+}
+
+function ask(lesson: Lesson, scene: Scene, index: number, rng: Rng): Exercise {
+  const question = scene.questions[index];
+  return {
+    id: `${lesson.id}:question${index}`,
+    kind: "question",
+    scene,
+    question,
+    options: shuffle([question.right, ...question.wrong], rng),
+    answer: question.right,
   };
 }
 
@@ -143,28 +213,73 @@ function speakAloud(source: Source, i: number, hidden: boolean): Exercise {
 
 type Options = { speech?: boolean; rng?: Rng };
 
-/** Do reconhecimento à produção: cada frase volta num formato mais difícil. */
+const length = (sentence: Sentence) => sentence.target.split(" ").length;
+
+/** Para falar valem as frases mais curtas da lição: ali o que se treina é a pronúncia. */
+const easyToSay = (source: Source, count = 2) =>
+  source.sentences
+    .map((sentence, i) => ({ i, size: length(sentence) }))
+    .sort((a, b) => a.size - b.size || a.i - b.i)
+    .slice(0, count)
+    .map(({ i }) => i);
+
+/**
+ * A cena abre a lição, e as perguntas e falas dela se intercalam com as frases, que voltam num
+ * formato cada vez mais difícil. Nos níveis A ainda há palavras avulsas e peças; depois, a pessoa
+ * trabalha direto com o texto e escreve mais.
+ */
 export function buildLesson(
   lesson: Lesson,
   { speech = false, rng = Math.random }: Options = {},
 ): Exercise[] {
+  const { scene } = lesson;
+  const easy = scene?.asked !== "target";
+  const replies = scene
+    ? scene.lines.filter((line) => line.gap).map((line) => reply(lesson, scene, line, rng))
+    : [];
+  const [say, sayLater] = easyToSay(lesson);
+  const aloud = (i: number, hidden: boolean) => (speech ? [speakAloud(lesson, i, hidden)] : []);
+  const opening: Exercise[] = scene
+    ? [{ id: `${lesson.id}:scene`, kind: "scene", scene }, ask(lesson, scene, 0, rng)]
+    : [];
+  const closing = scene ? [ask(lesson, scene, 1, rng)] : [];
+
+  if (easy) {
+    return [
+      ...opening,
+      choice(lesson, 0, "pt", rng),
+      choice(lesson, 1, "target", rng),
+      ...replies.slice(0, 1),
+      match(lesson, 5, rng),
+      read(lesson, 0, rng),
+      bank(lesson, 0, "build", rng),
+      gap(lesson, 1, rng),
+      ...(speech ? aloud(say, true) : [bank(lesson, 0, "listen", rng)]),
+      choice(lesson, 5, "pt", rng),
+      ...replies.slice(1),
+      bank(lesson, 2, "build", rng),
+      gap(lesson, 3, rng),
+      bank(lesson, 3, "listen", rng),
+      ...aloud(sayLater, false),
+      bank(lesson, 1, "type", rng),
+      ...closing,
+    ];
+  }
   return [
-    choice(lesson, 0, "pt", rng),
-    choice(lesson, 1, "target", rng),
-    choice(lesson, 2, "pt", rng),
-    match(lesson, 5, rng),
-    read(lesson, 0, rng),
-    bank(lesson, 0, "build", rng),
-    choice(lesson, 3, "target", rng),
-    gap(lesson, 1, rng),
-    ...(speech ? [speakAloud(lesson, 0, true)] : [bank(lesson, 0, "listen", rng)]),
-    choice(lesson, 5, "pt", rng),
-    read(lesson, 2, rng),
-    bank(lesson, 2, "build", rng),
-    gap(lesson, 3, rng),
-    bank(lesson, 3, "listen", rng),
-    ...(speech ? [speakAloud(lesson, 2, false)] : []),
-    bank(lesson, 1, "type", rng),
+    ...opening,
+    ...replies.slice(0, 1),
+    match(lesson, 6, rng),
+    gap(lesson, 0, rng),
+    bank(lesson, 1, "build", rng),
+    ...(speech ? aloud(say, true) : [bank(lesson, 0, "listen", rng)]),
+    ...replies.slice(1),
+    gap(lesson, 2, rng),
+    read(lesson, 3, rng),
+    bank(lesson, 0, "type", rng),
+    bank(lesson, 2, "dictation", rng),
+    ...aloud(sayLater, false),
+    ...closing,
+    bank(lesson, 3, "type", rng),
   ];
 }
 
@@ -206,7 +321,13 @@ export function buildSkill(
   const sources = listSources(course);
   const known = sources.filter((source) => done.includes(source.id));
   const pool = (known.length > 0 ? known : sources.slice(0, 1)).flatMap((source) =>
-    source.sentences.map((_, i) => ({ source, i })),
+    (skill === "speak"
+      ? easyToSay(source, known.length > 3 ? 2 : 4)
+      : source.sentences.map((_, i) => i)
+    ).map((i) => ({
+      source,
+      i,
+    })),
   );
   return shuffle(pool, rng)
     .slice(0, count)
@@ -245,8 +366,8 @@ export function buildPractice(
 
 /** Resposta certa por extenso, para mostrar depois da correção. */
 export function solutionOf(exercise: Exercise): string {
-  if (exercise.kind === "choice") return exercise.answer;
-  if (exercise.kind === "match") return "";
+  if ("answer" in exercise) return exercise.answer;
+  if (exercise.kind === "match" || exercise.kind === "scene") return "";
   if (exercise.kind === "read") return exercise.sentence.pt;
   return exercise.sentence.target;
 }
@@ -256,7 +377,11 @@ export function grade(exercise: Exercise, response: string): Verdict {
     case "choice":
       return response === exercise.answer ? "right" : "wrong";
     case "match":
+    case "scene":
       return "right";
+    case "reply":
+    case "question":
+      return response === exercise.answer ? "right" : "wrong";
     case "gap":
       return response === exercise.sentence.gap ? "right" : "wrong";
     case "listen":

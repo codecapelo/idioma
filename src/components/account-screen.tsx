@@ -10,7 +10,7 @@ import { resetProgress, useProgress } from "@/lib/store";
 import { syncNow, useSyncStatus, type SyncStatus } from "@/lib/sync";
 import { ArrowIcon } from "./icons";
 import { Mascot } from "./mascot";
-import { Avatar } from "./profile-parts";
+import { Avatar } from "./avatar";
 import { Shell } from "./shell";
 import { attempt, Problem, SignIn } from "./sign-in";
 

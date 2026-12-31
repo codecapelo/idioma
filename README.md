@@ -76,8 +76,9 @@ Cada envio ao `main` publica o site no Netlify. O adaptador do Next.js está dec
 
 ## Adicionar uma lição ou um idioma
 
-Uma lição tem uma dica, seis palavras e quatro frases; os exercícios são gerados a partir
-disso. Para outro idioma, crie uma pasta como `es/` e inclua o curso em `src/courses/index.ts`.
+Uma lição tem uma dica, seis palavras, quatro frases e uma cena (`src/courses/es/cenas/`): um
+diálogo ou texto curto com duas falas para completar e duas perguntas. Os exercícios são gerados a
+partir disso. Nos níveis A as perguntas são em português; do B1 em diante, em espanhol. Para outro idioma, crie uma pasta como `es/` e inclua o curso em `src/courses/index.ts`.
 O app ainda usa só o primeiro curso da lista: falta a tela de escolha de idioma.
 
 Depois de mudar o curso, rode `npm run audio`: ele grava na voz da Sarah (ElevenLabs, pela

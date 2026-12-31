@@ -9,11 +9,12 @@ import { summarize, weeklyXp } from "@/lib/profile";
 import { totalXp } from "@/lib/progress";
 import { useProgress } from "@/lib/store";
 import { useNow } from "@/lib/use-now";
+import { Avatar } from "./avatar";
 import { plural } from "./home";
 import { ArrowIcon } from "./icons";
 import { Mascot } from "./mascot";
 import { FollowButton, NewsPanel, PeoplePanel, RequestsPanel } from "./people-panel";
-import { Avatar, Figures, LevelCard, Medals } from "./profile-parts";
+import { Figures, LevelCard, Medals } from "./profile-parts";
 import { Shell, useLessonsHref } from "./shell";
 
 const since = (iso: string) =>

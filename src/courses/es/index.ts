@@ -1,4 +1,19 @@
 import type { Course } from "../types.ts";
+import { withScenes } from "../write.ts";
+import { medicinaScenes } from "./cenas/medicina.ts";
+import { mercadoScenes } from "./cenas/mercado.ts";
+import { scenes1 } from "./cenas/secao-1.ts";
+import { scenes2 } from "./cenas/secao-2.ts";
+import { scenes3 } from "./cenas/secao-3.ts";
+import { scenes4 } from "./cenas/secao-4.ts";
+import { scenes5 } from "./cenas/secao-5.ts";
+import { scenes6 } from "./cenas/secao-6.ts";
+import { scenes7 } from "./cenas/secao-7.ts";
+import { scenes8 } from "./cenas/secao-8.ts";
+import { scenes9 } from "./cenas/secao-9.ts";
+import { scenes10 } from "./cenas/secao-10.ts";
+import { scenes11 } from "./cenas/secao-11.ts";
+import { scenes12 } from "./cenas/secao-12.ts";
 import { grammar } from "./gramatica.ts";
 import { medicine } from "./medicina.ts";
 import { market } from "./mercado.ts";
@@ -20,19 +35,19 @@ export const spanish: Course = {
   name: "Espanhol",
   voices: ["es-MX", "es-US", "es-419", "es-AR", "es-CO", "es-ES"],
   sections: [
-    section1,
-    section2,
-    section3,
-    section4,
-    section5,
-    section6,
-    section7,
-    section8,
-    section9,
-    section10,
-    section11,
-    section12,
+    withScenes(section1, scenes1),
+    withScenes(section2, scenes2),
+    withScenes(section3, scenes3),
+    withScenes(section4, scenes4),
+    withScenes(section5, scenes5),
+    withScenes(section6, scenes6),
+    withScenes(section7, scenes7),
+    withScenes(section8, scenes8),
+    withScenes(section9, scenes9),
+    withScenes(section10, scenes10),
+    withScenes(section11, scenes11),
+    withScenes(section12, scenes12),
   ],
-  areas: [medicine, market],
+  areas: [withScenes(medicine, medicinaScenes), withScenes(market, mercadoScenes)],
   topics: grammar,
 };

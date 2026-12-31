@@ -13,6 +13,7 @@ import { useNow } from "@/lib/use-now";
 import { Choice, Gap, Match, Tiles, TypeAnswer } from "./exercise-views";
 import { CheckIcon, CloseIcon, HeartIcon } from "./icons";
 import { Mascot, type Mood } from "./mascot";
+import { QuestionView, Reply, SceneView } from "./scene-views";
 import { SpeakView } from "./speak-view";
 
 type Props = {
@@ -48,6 +49,7 @@ export function Player({
   const now = useNow();
 
   const exercise = queue[0];
+  const shown = exercise.kind === "scene" ? Number(response) || 1 : 0;
   const lives = progress ? hearts(progress, now) : 0;
   // Escrever pede a frase inteira: uma letra solta não pode custar uma vida.
   const ready =
@@ -56,13 +58,25 @@ export function Player({
   useEffect(() => stopSpeaking, []);
 
   function check() {
+    if (exercise.kind === "scene") {
+      if (shown < exercise.scene.lines.length) setResponse(String(shown + 1));
+      else {
+        setAnswered(true);
+        goTo(queue.slice(1));
+      }
+      return;
+    }
     if (!ready || verdict) return;
     const at = Date.now();
     const result = grade(exercise, response);
     const correct = result !== "wrong";
     setVerdict(result);
     if (exercise.kind === "speak") return;
-    if (exercise.kind !== "match") {
+    if (exercise.kind === "reply" || exercise.kind === "question") {
+      // A cena não entra na revisão: ali voltam as palavras e as frases.
+      if (exercise.kind === "reply") speak(exercise.line.target);
+      if (usesHearts && !correct) updateProgress((p) => loseHeart(p, at));
+    } else if (exercise.kind !== "match") {
       updateProgress((p) => {
         const recorded = recordAnswer(p, exercise.itemId, correct, at);
         return usesHearts && !correct ? loseHeart(recorded, at) : recorded;
@@ -139,7 +153,7 @@ export function Player({
         return;
       }
       if (verdict || target instanceof HTMLInputElement) return;
-      if (exercise.kind !== "choice" && exercise.kind !== "gap") return;
+      if (!("options" in exercise)) return;
       const option = exercise.options[Number(event.key) - 1];
       if (option) setResponse(option);
     }
@@ -147,11 +161,15 @@ export function Player({
     return () => window.removeEventListener("keydown", onKeyDown);
   });
 
+  const answerInPt =
+    exercise.kind === "read" ||
+    (exercise.kind === "choice" && exercise.from === "target") ||
+    (exercise.kind === "question" && exercise.scene.asked === "pt");
   const locked = verdict !== null;
   const mood: Mood = verdict === null ? "calm" : verdict === "wrong" ? "sad" : "cheer";
   const cleared = total - queue.length + (verdict && verdict !== "wrong" ? 1 : 0);
   const why =
-    verdict === "wrong" && exercise.kind !== "choice" && exercise.kind !== "match"
+    verdict === "wrong" && "sentence" in exercise
       ? isTyped(exercise) && missedOnlyEnye(response, [exercise.sentence.target])
         ? "Faltou o til do ñ. Em espanhol, n e ñ são letras diferentes, com sons diferentes."
         : exercise.sentence.why
@@ -180,6 +198,18 @@ export function Player({
       </header>
 
       <main className="stage-main" key={step}>
+        {exercise.kind === "scene" && <SceneView exercise={exercise} shown={shown} />}
+        {exercise.kind === "reply" && (
+          <Reply exercise={exercise} value={response} verdict={verdict} onChange={setResponse} />
+        )}
+        {exercise.kind === "question" && (
+          <QuestionView
+            exercise={exercise}
+            value={response}
+            verdict={verdict}
+            onChange={setResponse}
+          />
+        )}
         {exercise.kind === "choice" && (
           <Choice
             exercise={exercise}
@@ -264,9 +294,7 @@ export function Player({
               <>
                 <h2>
                   Resposta:{" "}
-                  <span lang={exercise.kind === "read" ? "pt-BR" : activeCourse.id}>
-                    {solutionOf(exercise)}
-                  </span>
+                  <span lang={answerInPt ? "pt-BR" : activeCourse.id}>{solutionOf(exercise)}</span>
                 </h2>
                 {why && <p>{why}</p>}
               </>
@@ -274,6 +302,10 @@ export function Player({
           </div>
           {verdict ? (
             <button type="button" className="button" onClick={advance}>
+              Continuar
+            </button>
+          ) : exercise.kind === "scene" ? (
+            <button type="button" className="button" onClick={check}>
               Continuar
             </button>
           ) : (

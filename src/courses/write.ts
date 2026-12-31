@@ -1,4 +1,4 @@
-import type { Lesson, Sentence, Word } from "./types.ts";
+import type { Lesson, Line, Question, Scene, Section, Sentence, Word } from "./types.ts";
 
 /**
  * Forma curta de escrever lições. Em `gap`, a primeira opção é a certa: "son|es|están".
@@ -33,3 +33,37 @@ export function lesson(
 ): Lesson {
   return { id, title, tip: { title: tipTitle, body: tipBody }, words: words(list), sentences };
 }
+
+/** Fala de uma cena. Em `gap`, como em `s`, a primeira opção é a certa. */
+export function line(who: string, target: string, pt: string, gap?: string): Line {
+  if (!gap) return { who, target, pt };
+  const [right, ...wrong] = gap.split("|");
+  return { who, target, pt, gap: right, gapWrong: wrong };
+}
+
+export const question = (ask: string, right: string, ...wrong: string[]): Question => ({
+  ask,
+  right,
+  wrong,
+});
+
+export const scene = (
+  setting: string,
+  asked: Scene["asked"],
+  lines: Line[],
+  questions: Question[],
+): Scene => ({ setting, asked, lines, questions });
+
+/** Cenas de uma seção, pela lição a que pertencem. */
+export type Scenes = Record<string, Scene>;
+
+export const withScenes = (section: Section, scenes: Scenes): Section => ({
+  ...section,
+  units: section.units.map((unit) => ({
+    ...unit,
+    lessons: unit.lessons.map((item) => ({
+      ...item,
+      scene: scenes[item.id],
+    })) as typeof unit.lessons,
+  })),
+});

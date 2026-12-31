@@ -13,26 +13,18 @@ import {
   type AchievementId,
   type Stats,
 } from "@/lib/profile";
+import { Avatar } from "./avatar";
 import { plural } from "./home";
 import {
   BoltIcon,
   BookIcon,
   CardsIcon,
   FlameIcon,
-  PersonIcon,
   PodiumIcon,
   ShieldIcon,
   TilesIcon,
 } from "./icons";
 import { LevelWall } from "./levels";
-
-export function Avatar({ tint, size = 48 }: { tint: Tint; size?: number }) {
-  return (
-    <span className="avatar" data-tint={tint} style={{ width: size, height: size }}>
-      <PersonIcon size={Math.round(size * 0.72)} />
-    </span>
-  );
-}
 
 const number = (n: number) => n.toLocaleString("pt-BR");
 

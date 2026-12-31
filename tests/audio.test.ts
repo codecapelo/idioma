@@ -3,7 +3,28 @@ import { existsSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { courses, listLessons } from "../src/courses/index.ts";
 import { audioKey, audioPath, spokenTexts } from "../src/lib/audio.ts";
-import { buildLesson, buildTopic } from "../src/lib/exercises.ts";
+import { buildLesson, buildTopic, type Exercise } from "../src/lib/exercises.ts";
+
+function spokenIn(exercise: Exercise): string[] {
+  switch (exercise.kind) {
+    case "scene":
+    case "question":
+      return exercise.scene.lines.map((line) => line.target);
+    case "reply":
+      return [exercise.line.target, ...exercise.options];
+    case "choice":
+      return [exercise.word.target, ...(exercise.from === "pt" ? exercise.options : [])];
+    case "match":
+      return exercise.pairs.map((pair) => pair.word.target);
+    case "gap":
+      return [exercise.sentence.target, ...exercise.options];
+    case "read":
+    case "speak":
+      return [exercise.sentence.target];
+    default:
+      return [exercise.sentence.target, ...exercise.tiles];
+  }
+}
 
 test("nome do arquivo: ignora pontuação e maiúsculas, mas separa acentos", () => {
   assert.equal(audioKey("¿Dónde está el baño?"), "do1nde-esta1-el-ban2o");
@@ -34,16 +55,7 @@ for (const course of courses) {
       ...course.topics.flatMap((topic) => buildTopic(topic)),
     ];
     for (const exercise of all) {
-      const said =
-        exercise.kind === "choice"
-          ? [exercise.word.target, ...(exercise.from === "pt" ? exercise.options : [])]
-          : exercise.kind === "match"
-            ? exercise.pairs.map((pair) => pair.word.target)
-            : exercise.kind === "gap"
-              ? [exercise.sentence.target, ...exercise.options]
-              : exercise.kind === "read" || exercise.kind === "speak"
-                ? [exercise.sentence.target]
-                : [exercise.sentence.target, ...exercise.tiles];
+      const said = spokenIn(exercise);
       for (const text of said) assert.ok(texts.has(audioKey(text)), text);
     }
   });

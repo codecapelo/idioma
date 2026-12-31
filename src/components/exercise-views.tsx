@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { activeCourse } from "@/courses";
+import type { Word } from "@/courses/types";
 import type { Exercise } from "@/lib/exercises";
 import { speak } from "@/lib/speech";
 import type { Verdict } from "@/lib/text";
@@ -16,12 +17,13 @@ const targetName = activeCourse.name.toLowerCase();
 /** Clique de mouse não rouba o foco, para o Enter continuar verificando. */
 const keepFocus = (event: MouseEvent) => event.preventDefault();
 
-function Options({
+export function Options({
   options,
   answer,
   value,
   verdict,
   lang,
+  silent = false,
   onChange,
 }: {
   options: string[];
@@ -29,6 +31,8 @@ function Options({
   value: string;
   verdict: Verdict | null;
   lang: string;
+  /** Opções que são frases explicativas, e não algo para ouvir. */
+  silent?: boolean;
   onChange: (value: string) => void;
 }) {
   return (
@@ -52,7 +56,7 @@ function Options({
           }
           onClick={() => {
             onChange(option);
-            if (lang === target) speak(option);
+            if (lang === target && !silent) speak(option);
           }}
         >
           <kbd aria-hidden="true">{i + 1}</kbd>
@@ -91,6 +95,9 @@ export function Choice({
           {!fromPt && <SpeakButton text={shown} />}
           {shown}
         </p>
+        {exercise.context && (
+          <Context word={exercise.word} from={exercise.from} in={exercise.context} />
+        )}
       </Speech>
       <Options
         options={exercise.options}
@@ -104,7 +111,22 @@ export function Choice({
   );
 }
 
-function SpeakButton({ text }: { text: string }) {
+/** A palavra numa frase. Do português para o espanhol, só a tradução, para não dar a resposta. */
+function Context({ word, from, in: sentence }: { word: Word; from: "pt" | "target"; in: Word }) {
+  if (from === "pt") return <p className="translation">Como em “{sentence.pt}”</p>;
+  const bare = word.target.replace(/^(el|la|los|las) /, "");
+  const at = sentence.target.toLowerCase().indexOf(bare.toLowerCase());
+  if (at < 0) return null;
+  return (
+    <p className="translation" lang={target}>
+      {sentence.target.slice(0, at)}
+      <b>{sentence.target.slice(at, at + bare.length)}</b>
+      {sentence.target.slice(at + bare.length)}
+    </p>
+  );
+}
+
+export function SpeakButton({ text }: { text: string }) {
   return (
     <button
       type="button"

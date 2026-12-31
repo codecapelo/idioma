@@ -1,5 +1,5 @@
 import { spanish } from "./es/index.ts";
-import type { Course, Lesson, Section, Sentence, Topic, Unit, Word } from "./types.ts";
+import type { Course, Lesson, Scene, Section, Sentence, Topic, Unit, Word } from "./types.ts";
 
 /** Para adicionar um idioma: crie a pasta do curso e inclua-o aqui. */
 export const courses: Course[] = [spanish];
@@ -47,7 +47,7 @@ export const findTopic = (course: Course, id: string): Topic | undefined =>
   course.topics.find((topic) => topic.id === id);
 
 /** Tudo o que tem frases para treinar. Os assuntos de gramática não têm lista de palavras. */
-export type Source = { id: string; words: Word[]; sentences: Sentence[] };
+export type Source = { id: string; words: Word[]; sentences: Sentence[]; scene?: Scene };
 
 export const listSources = (course: Course): Source[] => [
   ...listLessons(course).map((ref) => ref.lesson),

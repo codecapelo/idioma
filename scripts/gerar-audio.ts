@@ -8,6 +8,8 @@
  * BUDGET=1 para quando a voz já custou perto de US$ 1. As frases vão primeiro, na ordem do curso;
  * o que ficar sem arquivo sai com a voz do aparelho até a próxima vez.
  *
+ * WHISPER_MODEL=caminho/ggml-base.bin confere as gravações neste computador, com o whisper.cpp.
+ *
  * Precisa de OPENROUTER_API_KEY no .env.local e do ffmpeg. Cada gravação é transcrita por outro
  * modelo; se o que se ouve não bate com o texto, tenta de novo e, no fim, lista o que restou.
  */
@@ -35,6 +37,8 @@ const VOICE = { model: "elevenlabs/eleven-v4-turbo", voice: "sarah" };
 const PRICE = 0.04 / 1000;
 const BUDGET = Number(process.env.BUDGET ?? Infinity);
 let spent = 0;
+/** Modelo do whisper.cpp. Com ele, a conferência não depende do saldo da OpenRouter. */
+const WHISPER = process.env.WHISPER_MODEL;
 const broke = () => spent >= BUDGET;
 const key = process.env.OPENROUTER_API_KEY;
 if (!key) throw new Error("Falta OPENROUTER_API_KEY no .env.local");
@@ -52,8 +56,10 @@ async function call(path: string, body: object): Promise<Response> {
     if (response.ok) return response;
     const problem = (await response.text()).slice(0, 300);
     // O 402 "in_flight" passa sozinho quando os pedidos em andamento terminam.
-    const busy = response.status === 429 || response.status >= 500 || problem.includes("in_flight");
-    if (!busy || attempt === 7) throw new Error(`${path} ${response.status}: ${problem}`);
+    const waiting = problem.includes("in_flight");
+    const busy = waiting || response.status === 429 || response.status >= 500;
+    if (!busy || attempt === (waiting ? 40 : 7))
+      throw new Error(`${path} ${response.status}: ${problem}`);
     await new Promise((resolve) => setTimeout(resolve, Math.min(15_000, 1500 * 2 ** attempt)));
   }
 }
@@ -141,7 +147,7 @@ async function recordPhrases(batch: string[]): Promise<Map<string, string>> {
   const { file, words } = await synthesize(lines.join(" "));
   const sizes = lines.map((line) => line.split(/\s+/).length);
   if (words.length !== sizes.reduce((sum, size) => sum + size, 0)) return good;
-  const allRight = sound(await hear(file)) === sound(batch.join(""));
+  const clips: { text: string; clip: string }[] = [];
   let at = 0;
   for (const [i, text] of batch.entries()) {
     const first = words[at];
@@ -152,8 +158,15 @@ async function recordPhrases(batch: string[]): Promise<Map<string, string>> {
     if ((i > 0 && first.start - before < 0.12) || (after && after - last.end < 0.12)) continue;
     const from = Math.max(before && before + 0.03, first.start - 0.1);
     const clip = cut(file, from, after ? Math.min(after - 0.03, last.end + 0.25) : undefined);
-    if (allRight || sound(await hear(clip)) === sound(text)) good.set(text, clip);
+    clips.push({ text, clip });
   }
+  if (clips.length === 0) return good;
+  const heard = WHISPER
+    ? hearHere(clips.map(({ clip }) => clip))
+    : await Promise.all(clips.map(({ clip }) => hear(clip)));
+  clips.forEach(({ text, clip }, i) => {
+    if (alike(heard[i], text)) good.set(text, clip);
+  });
   return good;
 }
 
@@ -174,7 +187,35 @@ const sound = (text: string) =>
     .replace(/g(?=[ei])/g, "j")
     .replace(/(.)\1/g, "$1");
 
+/** Transcreve neste computador, de graça, com o whisper.cpp. */
+function hearHere(files: string[]): string[] {
+  const waves = files.map((file) => `${file}.wav`);
+  files.forEach((file, i) =>
+    execFileSync("ffmpeg", ["-v", "error", "-y", "-i", file, "-ar", "16000", "-ac", "1", waves[i]]),
+  );
+  const options = ["-m", WHISPER!, "-l", activeCourse.id, "-nt", "-np", "-otxt"];
+  execFileSync("whisper-cli", [...options, ...waves.flatMap((wave) => ["-f", wave])], {
+    stdio: "ignore",
+  });
+  return waves.map((wave) => readFileSync(`${wave}.txt`, "utf8").trim());
+}
+
+/** O transcritor troca números por algarismos e erra nomes; até 15% de diferença passa. */
+function alike(heard: string, text: string): boolean {
+  const [a, b] = [sound(heard), sound(text)];
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + Number(a[i - 1] !== b[j - 1]));
+    }
+    row = next;
+  }
+  return row[b.length] <= Math.max(1, Math.floor(b.length * 0.15));
+}
+
 async function hear(file: string): Promise<string> {
+  if (WHISPER) return hearHere([file])[0];
   const response = await call("transcriptions", {
     model: "qwen/qwen-audio-3.1-asr-flash",
     input_audio: { data: readFileSync(file).toString("base64"), format: "mp3" },
@@ -212,9 +253,10 @@ async function worker() {
       // Curta demais, a palavra sozinha confunde o transcritor; com a abertura, não.
       heard = await hear(whole);
       if (isLoose(text)) heard = heard.split(/\s+/).at(-1) ?? "";
-      if (sound(heard) === sound(text)) break;
+      if (isLoose(text) ? sound(heard) === sound(text) : alike(heard, text)) break;
     }
-    if (sound(heard) !== sound(text)) doubts.push(`${text}  ->  ${heard || "(nada)"}`);
+    if (!(isLoose(text) ? sound(heard) === sound(text) : alike(heard, text)))
+      doubts.push(`${text}  ->  ${heard || "(nada)"}`);
     renameSync(file, fileOf(text));
     if (++done % 40 === 0) console.log(`${done} gravados`);
   }
@@ -225,19 +267,21 @@ const max = Number(process.env.MAX ?? Infinity);
 queue.splice(max);
 console.log(`A gravar: ${queue.length}`);
 
-async function inBatches(texts: string[], record: typeof recordTogether) {
-  const batches = Array.from({ length: Math.ceil(texts.length / BATCH) }, (_, i) =>
-    texts.slice(i * BATCH, (i + 1) * BATCH),
-  );
+async function inBatches(texts: string[], record: typeof recordTogether, size = BATCH) {
+  const pending = [...texts];
+  const tried = new Set<string>();
   const next = async () => {
-    while (!broke()) {
-      const batch = batches.shift();
-      if (!batch) return;
-      for (const [text, file] of await record(batch)) {
+    while (pending.length > 0 && !broke()) {
+      const batch = pending.splice(0, size);
+      const good = await record(batch);
+      for (const [text, file] of good) {
         renameSync(file, fileOf(text));
         queue.splice(queue.indexOf(text), 1);
         done++;
       }
+      // O que não saiu bem tem mais uma chance já no próximo lote, para não deixar buracos.
+      pending.unshift(...batch.filter((text) => !good.has(text) && !tried.has(text)));
+      batch.forEach((text) => tried.add(text));
       console.log(`${done} gravados, US$ ${spent.toFixed(2)}`);
     }
   };
@@ -246,10 +290,18 @@ async function inBatches(texts: string[], record: typeof recordTogether) {
 
 // As frases valem mais que as palavras soltas quando o dinheiro é contado.
 const loose = queue.filter(isLoose);
-const phrases = queue.filter((text) => !isLoose(text));
+// Entre elas, as dos exercícios vêm antes do vocabulário.
+const inUse = new Set(
+  listSources(activeCourse).flatMap((source) =>
+    [...source.sentences, ...(source.scene?.lines ?? [])].map((s) => s.target),
+  ),
+);
+const phrases = queue
+  .filter((text) => !isLoose(text))
+  .sort((a, b) => Number(inUse.has(b)) - Number(inUse.has(a)));
 if (queue.length >= BATCH) {
   queue.splice(0, queue.length, ...phrases);
-  await inBatches(phrases, recordPhrases);
+  await inBatches(phrases, recordPhrases, 12);
   await Promise.all(Array.from({ length: AT_ONCE }, worker));
   queue.push(...loose);
   await inBatches(loose, recordTogether);

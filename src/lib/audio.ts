@@ -30,12 +30,16 @@ export function spokenTexts(course: Course): Map<string, string> {
   allSections(course).forEach((section) => add(section.goal));
   const sources = listSources(course);
   // Frases e palavras inteiras primeiro: quem dá nome ao arquivo é a forma com pontuação.
-  for (const { words, sentences } of sources) {
+  for (const { words, sentences, scene } of sources) {
     words.forEach((word) => add(word.target));
     sentences.forEach((sentence) => add(sentence.target));
+    scene?.lines.forEach((line) => add(line.target));
   }
   for (const { target, decoys, gap, gapWrong } of sources.flatMap((source) => source.sentences)) {
     [...toTiles(target), ...decoys, gap, ...gapWrong].forEach(add);
+  }
+  for (const { gap, gapWrong = [] } of sources.flatMap((source) => source.scene?.lines ?? [])) {
+    if (gap) [gap, ...gapWrong].forEach(add);
   }
   return texts;
 }
