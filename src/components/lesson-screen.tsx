@@ -5,29 +5,33 @@ import { useState } from "react";
 import { activeCourse, findLesson, type LessonRef } from "@/courses";
 import { buildLesson } from "@/lib/exercises";
 import { finishLesson, hearts, lessonXp, streak } from "@/lib/progress";
+import { useAccount } from "@/lib/auth-client";
 import { updateProgress, useProgress } from "@/lib/store";
 import { plural } from "./home";
 import { BoltIcon, CloseIcon, FlameIcon } from "./icons";
 import { Mascot } from "./mascot";
 import { OutOfHearts, Player } from "./player";
 import { Tile } from "./tile";
+import { unitLook, unitRefs } from "./unit-look";
 import { Vocab } from "./vocab";
 
-export function LessonScreen({ lessonId }: { lessonId: string }) {
+/** Com a fala ligada, espera saber se há conta: sem ela, a lição vai sem exercício de fala. */
+export function LessonScreen({ lessonId, speech }: { lessonId: string; speech: boolean }) {
   const progress = useProgress();
+  const { user, pending } = useAccount();
   const ref = findLesson(activeCourse, lessonId);
-  if (!progress || !ref) return <div className="loading" aria-busy="true" />;
+  if (!progress || !ref || (speech && pending)) return <div className="loading" aria-busy="true" />;
 
-  return <Lesson lessonRef={ref} />;
+  return <Lesson lessonRef={ref} speech={speech && user !== null} />;
 }
 
 type Phase =
   { name: "tip" | "play" | "broke" } | { name: "result"; mistakes: number; firstTime: boolean };
 
-function Lesson({ lessonRef }: { lessonRef: LessonRef }) {
-  const { lesson } = lessonRef;
+function Lesson({ lessonRef, speech }: { lessonRef: LessonRef; speech: boolean }) {
+  const { lesson, section } = lessonRef;
   const [phase, setPhase] = useState<Phase>({ name: "tip" });
-  const [exercises] = useState(() => buildLesson(lesson));
+  const [exercises] = useState(() => buildLesson(lesson, { speech }));
   const progress = useProgress();
 
   if (phase.name === "broke") return <OutOfHearts />;
@@ -43,6 +47,7 @@ function Lesson({ lessonRef }: { lessonRef: LessonRef }) {
       <Player
         exercises={exercises}
         usesHearts
+        exitHref={`/secao/${section.id}`}
         onOutOfHearts={() => setPhase({ name: "broke" })}
         onFinish={(mistakes) => {
           const firstTime = !progress?.done.includes(lesson.id);
@@ -69,7 +74,11 @@ function LessonTip({ lessonRef, onStart }: { lessonRef: LessonRef; onStart: () =
   return (
     <div className="stage">
       <header className="stage-top">
-        <Link className="icon-button" href="/" aria-label="Voltar para as lições">
+        <Link
+          className="icon-button"
+          href={`/secao/${lessonRef.section.id}`}
+          aria-label="Voltar para as lições"
+        >
           <CloseIcon />
         </Link>
       </header>
@@ -110,7 +119,7 @@ function LessonResult({
   const [now] = useState(() => Date.now());
   const done = progress?.done ?? [];
   const complete = unit.lessons.every((l) => done.includes(l.id));
-  const motif = activeCourse.units.indexOf(unit);
+  const { motif } = unitLook(unitRefs.find((candidate) => candidate.unit === unit)!);
   const days = progress ? streak(progress, now) : 0;
 
   const title = !firstTime ? "Lição refeita" : complete ? "Mural completo" : "Azulejo pintado";
@@ -165,7 +174,7 @@ function LessonResult({
       </main>
       <footer className="stage-foot">
         <div className="stage-foot-inner">
-          <Link className="button" href="/">
+          <Link className="button" href={`/secao/${lessonRef.section.id}`}>
             Voltar às lições
           </Link>
         </div>

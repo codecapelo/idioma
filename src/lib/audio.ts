@@ -1,3 +1,4 @@
+import { allSections, listSources } from "../courses/index.ts";
 import type { Course } from "../courses/types.ts";
 import { toTiles } from "./text.ts";
 
@@ -26,16 +27,15 @@ export function spokenTexts(course: Course): Map<string, string> {
     const key = audioKey(text);
     if (!texts.has(key)) texts.set(key, text);
   };
-  for (const unit of course.units) {
-    for (const lesson of unit.lessons) {
-      lesson.words.forEach((word) => add(word.target));
-      lesson.sentences.forEach((sentence) => add(sentence.target));
-    }
-    for (const { sentences } of unit.lessons) {
-      for (const { target, decoys, gap, gapWrong } of sentences) {
-        [...toTiles(target), ...decoys, gap, ...gapWrong].forEach(add);
-      }
-    }
+  allSections(course).forEach((section) => add(section.goal));
+  const sources = listSources(course);
+  // Frases e palavras inteiras primeiro: quem dá nome ao arquivo é a forma com pontuação.
+  for (const { words, sentences } of sources) {
+    words.forEach((word) => add(word.target));
+    sentences.forEach((sentence) => add(sentence.target));
+  }
+  for (const { target, decoys, gap, gapWrong } of sources.flatMap((source) => source.sentences)) {
+    [...toTiles(target), ...decoys, gap, ...gapWrong].forEach(add);
   }
   return texts;
 }

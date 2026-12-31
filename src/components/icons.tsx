@@ -138,7 +138,7 @@ export const StarIcon = (props: Props) => (
 export const GuideIcon = (props: Props) => (
   <Solid
     {...props}
-    d="M2 5.5A1.5 1.5 0 0 1 3.5 4c3 0 5.6.5 7.5 1.9v13.6C9 18.300 6.500 18 3.500 18A1.500 1.500 0 0 1 2 16.500ZM22 5.500A1.500 1.500 0 0 0 20.500 4c-3 0-5.600.5-7.500 1.900v13.600c2-1.200 4.500-1.500 7.500-1.500a1.500 1.500 0 0 0 1.500-1.500Z"
+    d="M2 5.5A1.5 1.5 0 0 1 3.5 4c3 0 5.6.5 7.5 1.9v13.6C9 18.3 6.5 18 3.5 18A1.5 1.5 0 0 1 2 16.500ZM22 5.500A1.5 1.5 0 0 0 20.5 4c-3 0-5.6.5-7.5 1.900v13.600c2-1.2 4.5-1.5 7.5-1.500a1.5 1.5 0 0 0 1.5-1.500Z"
   />
 );
 
@@ -163,3 +163,86 @@ export function CheckIcon({ size = 24 }: Props) {
     </svg>
   );
 }
+
+/** Maleta, para as áreas de trabalho. */
+export function AreasIcon({ size = 24 }: Props) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M8.5 7V5.500a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2V7"
+        fill="none"
+        stroke="#8f5228"
+        strokeWidth="2.4"
+      />
+      <rect x="1.5" y="6.5" width="21" height="14.5" rx="3" fill="#c07f49" />
+      <path d="M1.5 12h21v3h-21Z" fill="#8f5228" />
+      <rect x="9.5" y="11" width="5" height="5.5" rx="1.4" fill="#ffc42e" />
+    </svg>
+  );
+}
+
+export function BookIcon({ size = 24 }: Props) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M1 6.500q5.5-2.5 11 .5 5.5-3 11-.500v13q-5.5-2.5-11 .5-5.5-3-11-.500Z"
+        fill="#12845a"
+      />
+      <path
+        d="M3 6q4.5-1.5 9 1v10.500q-4.5-2.5-9-1ZM21 6q-4.5-1.5-9 1v10.500q4.5-2.5 9-1Z"
+        fill="#fff"
+      />
+      <path
+        d="M5 9q2.5-.5 5 .500M5 12q2.5-.5 5 .500M14 9.500q2.5-1 5-.500M14 12.500q2.5-1 5-.5"
+        fill="none"
+        stroke="#6cc79f"
+        strokeWidth="1.3"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function MicIcon({ size = 24 }: Props) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="8" y="1.5" width="8" height="13" rx="4" fill="currentColor" />
+      <path
+        d="M4.5 11a7.5 7.5 0 0 0 15 0M12 18.500V22M8.5 22h7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function HeadphonesIcon({ size = 24 }: Props) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M3.5 15v-2.500a8.5 8.5 0 0 1 17 0V15"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.6"
+      />
+      <rect x="2" y="13" width="6" height="9" rx="2.5" fill="currentColor" />
+      <rect x="16" y="13" width="6" height="9" rx="2.5" fill="currentColor" />
+    </svg>
+  );
+}
+
+export const PenIcon = (props: Props) => (
+  <Solid
+    {...props}
+    d="M16.3 2.900a2.5 2.5 0 0 1 3.5 0l1.3 1.300a2.5 2.5 0 0 1 0 3.500L19 9.8 14.2 5ZM12.8 6.400l4.8 4.800L8 20.800l-5.2 1.100a.8.8 0 0 1-.9-.900L3 15.900Z"
+  />
+);
+
+export const CardsIcon = (props: Props) => (
+  <Solid
+    {...props}
+    d="M5 5.500A2.5 2.5 0 0 1 7.5 3h9A2.5 2.5 0 0 1 19 5.500V7H7.500A2.5 2.5 0 0 0 5 9.500ZM8.5 9h11A2.5 2.5 0 0 1 22 11.500v7a2.5 2.5 0 0 1-2.5 2.500h-11A2.5 2.5 0 0 1 6 18.500v-7A2.5 2.5 0 0 1 8.5 9Z"
+  />
+);

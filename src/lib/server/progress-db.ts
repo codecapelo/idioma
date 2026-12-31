@@ -22,8 +22,7 @@ export async function syncProgress(
     const [row] = await sql`
       select data, version from progress
       where user_id = ${userId} and course_id = ${courseId}`;
-    const saved =
-      (row && readProgress(row.data, SERVER, Date.now())) ?? newProgress(SERVER);
+    const saved = (row && readProgress(row.data, SERVER, Date.now())) ?? newProgress(SERVER);
     const merged = mergeProgress({ ...saved, device: SERVER }, incoming);
     const data = JSON.stringify(merged);
 

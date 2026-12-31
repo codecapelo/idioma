@@ -6,9 +6,9 @@ import { useAccount } from "@/lib/auth-client";
 import { dueCount } from "@/lib/progress";
 import { useProgress } from "@/lib/store";
 import { useNow } from "@/lib/use-now";
-import { HomeIcon, PersonIcon, PracticeIcon } from "./icons";
+import { AreasIcon, BookIcon, HomeIcon, PersonIcon, PracticeIcon } from "./icons";
 
-type Place = "learn" | "account";
+export type Place = "learn" | "areas" | "grammar" | "practice" | "account";
 
 /** Navegação ao lado no computador e embaixo no celular. */
 export function Shell({
@@ -30,21 +30,20 @@ export function Shell({
           Dale
         </Link>
         <ul>
-          <li>
-            <Link
-              href="/"
-              className="nav-link"
-              aria-current={place === "learn" ? "page" : undefined}
-            >
-              <span className="nav-icon">
-                <HomeIcon size={28} />
-              </span>
-              Aprender
-            </Link>
-          </li>
-          <li>
-            <Link href="/praticar" className="nav-link">
-              <span className="nav-icon">
+          <NavItem href="/" current={place === "learn"} icon={<HomeIcon size={28} />}>
+            Aprender
+          </NavItem>
+          <NavItem href="/areas" current={place === "areas"} icon={<AreasIcon size={28} />}>
+            Áreas
+          </NavItem>
+          <NavItem href="/gramatica" current={place === "grammar"} icon={<BookIcon size={28} />}>
+            Gramática
+          </NavItem>
+          <NavItem
+            href="/praticar"
+            current={place === "practice"}
+            icon={
+              <>
                 <PracticeIcon size={28} />
                 {due > 0 && (
                   <span className="badge">
@@ -52,15 +51,12 @@ export function Shell({
                     <span className="sr-only"> para revisar</span>
                   </span>
                 )}
-              </span>
-              Praticar
-            </Link>
-          </li>
-          {accounts && (
-            <li>
-              <AccountLink current={place === "account"} />
-            </li>
-          )}
+              </>
+            }
+          >
+            Praticar
+          </NavItem>
+          {accounts && <AccountItem current={place === "account"} />}
         </ul>
       </nav>
       {children}
@@ -68,14 +64,32 @@ export function Shell({
   );
 }
 
-function AccountLink({ current }: { current: boolean }) {
+function NavItem({
+  href,
+  current,
+  icon,
+  children,
+}: {
+  href: string;
+  current: boolean;
+  icon: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <li>
+      <Link href={href} className="nav-link" aria-current={current ? "page" : undefined}>
+        <span className="nav-icon">{icon}</span>
+        {children}
+      </Link>
+    </li>
+  );
+}
+
+function AccountItem({ current }: { current: boolean }) {
   const { user, pending } = useAccount();
   return (
-    <Link href="/conta" className="nav-link" aria-current={current ? "page" : undefined}>
-      <span className="nav-icon">
-        <PersonIcon size={28} />
-      </span>
+    <NavItem href="/conta" current={current} icon={<PersonIcon size={28} />}>
       {user || pending ? "Conta" : "Entrar"}
-    </Link>
+    </NavItem>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { activeCourse } from "@/courses";
 import { grade, solutionOf, type Exercise } from "@/lib/exercises";
@@ -12,15 +13,27 @@ import { useNow } from "@/lib/use-now";
 import { Choice, Gap, Match, Tiles, TypeAnswer } from "./exercise-views";
 import { CheckIcon, CloseIcon, HeartIcon } from "./icons";
 import { Mascot, type Mood } from "./mascot";
+import { SpeakView } from "./speak-view";
 
 type Props = {
   exercises: Exercise[];
   usesHearts?: boolean;
   onFinish: (mistakes: number) => void;
   onOutOfHearts?: () => void;
+  /** Para onde vai quem sai no meio. */
+  exitHref?: string;
 };
 
-export function Player({ exercises, usesHearts = false, onFinish, onOutOfHearts }: Props) {
+const isTyped = (exercise: Exercise) => exercise.kind === "type" || exercise.kind === "dictation";
+const countWords = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
+
+export function Player({
+  exercises,
+  usesHearts = false,
+  onFinish,
+  onOutOfHearts,
+  exitHref = "/",
+}: Props) {
   const [queue, setQueue] = useState(exercises);
   const [total, setTotal] = useState(exercises.length);
   /** Muda a cada passo, para o próximo exercício começar do zero. */
@@ -28,13 +41,17 @@ export function Player({ exercises, usesHearts = false, onFinish, onOutOfHearts 
   const [response, setResponse] = useState("");
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [mistakes, setMistakes] = useState(0);
+  const [answered, setAnswered] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  const router = useRouter();
   const progress = useProgress();
   const now = useNow();
 
   const exercise = queue[0];
   const lives = progress ? hearts(progress, now) : 0;
-  const ready = response !== "";
+  // Escrever pede a frase inteira: uma letra solta não pode custar uma vida.
+  const ready =
+    countWords(response) >= (isTyped(exercise) && countWords(solutionOf(exercise)) > 1 ? 2 : 1);
 
   useEffect(() => stopSpeaking, []);
 
@@ -44,6 +61,7 @@ export function Player({ exercises, usesHearts = false, onFinish, onOutOfHearts 
     const result = grade(exercise, response);
     const correct = result !== "wrong";
     setVerdict(result);
+    if (exercise.kind === "speak") return;
     if (exercise.kind !== "match") {
       updateProgress((p) => {
         const recorded = recordAnswer(p, exercise.itemId, correct, at);
@@ -80,7 +98,9 @@ export function Player({ exercises, usesHearts = false, onFinish, onOutOfHearts 
 
   function advance() {
     if (!verdict) return;
-    if (verdict === "wrong") {
+    setAnswered(true);
+    // Errar a fala não custa vida nem volta na fila: tenta de novo quem quiser.
+    if (verdict === "wrong" && exercise.kind !== "speak") {
       if (usesHearts && progress && hearts(progress, Date.now()) === 0) {
         stopSpeaking();
         onOutOfHearts?.();
@@ -93,8 +113,14 @@ export function Player({ exercises, usesHearts = false, onFinish, onOutOfHearts 
     }
   }
 
-  function skipListening() {
-    const next = queue.filter((e) => e.kind !== "listen");
+  function skipAll(kinds: Exercise["kind"][]) {
+    const next = queue.filter((e) => !kinds.includes(e.kind));
+    // Pular tudo sem responder nada é desistir, não é terminar o treino.
+    if (next.length === 0 && !answered) {
+      stopSpeaking();
+      router.push(exitHref);
+      return;
+    }
     setTotal(total - (queue.length - next.length));
     goTo(next);
   }
@@ -126,7 +152,7 @@ export function Player({ exercises, usesHearts = false, onFinish, onOutOfHearts 
   const cleared = total - queue.length + (verdict && verdict !== "wrong" ? 1 : 0);
   const why =
     verdict === "wrong" && exercise.kind !== "choice" && exercise.kind !== "match"
-      ? exercise.kind === "type" && missedOnlyEnye(response, [exercise.sentence.target])
+      ? isTyped(exercise) && missedOnlyEnye(response, [exercise.sentence.target])
         ? "Faltou o til do ñ. Em espanhol, n e ñ são letras diferentes, com sons diferentes."
         : exercise.sentence.why
       : undefined;
@@ -173,22 +199,40 @@ export function Player({ exercises, usesHearts = false, onFinish, onOutOfHearts 
           />
         )}
         {exercise.kind === "match" && <Match exercise={exercise} onDone={finishMatch} />}
-        {(exercise.kind === "build" || exercise.kind === "listen") && (
+        {(exercise.kind === "build" || exercise.kind === "listen" || exercise.kind === "read") && (
           <Tiles
             exercise={exercise}
             locked={locked}
             mood={mood}
             onChange={setResponse}
-            onSkipListening={skipListening}
+            onSkipListening={() => skipAll(["listen", "dictation"])}
           />
         )}
-        {exercise.kind === "type" && (
+        {(exercise.kind === "type" || exercise.kind === "dictation") && (
           <TypeAnswer
             exercise={exercise}
             value={response}
             locked={locked}
             mood={mood}
             onChange={setResponse}
+            onSkipListening={() => skipAll(["listen", "dictation"])}
+          />
+        )}
+        {exercise.kind === "speak" && (
+          <SpeakView
+            exercise={exercise}
+            heard={response}
+            verdict={verdict}
+            mood={mood}
+            onHeard={(heard) => {
+              setResponse(heard);
+              setVerdict(grade(exercise, heard));
+            }}
+            onRetry={() => {
+              setResponse("");
+              setVerdict(null);
+            }}
+            onSkip={() => skipAll(["speak"])}
           />
         )}
       </main>
@@ -208,10 +252,21 @@ export function Player({ exercises, usesHearts = false, onFinish, onOutOfHearts 
                 <p lang={activeCourse.id}>{solutionOf(exercise)}</p>
               </>
             )}
-            {verdict === "wrong" && (
+            {verdict === "wrong" && exercise.kind === "speak" && (
+              <>
+                <h2>Quase</h2>
+                <p>
+                  Ouvi: <span lang={activeCourse.id}>“{response}”</span>
+                </p>
+              </>
+            )}
+            {verdict === "wrong" && exercise.kind !== "speak" && (
               <>
                 <h2>
-                  Resposta: <span lang={activeCourse.id}>{solutionOf(exercise)}</span>
+                  Resposta:{" "}
+                  <span lang={exercise.kind === "read" ? "pt-BR" : activeCourse.id}>
+                    {solutionOf(exercise)}
+                  </span>
                 </h2>
                 {why && <p>{why}</p>}
               </>
@@ -222,7 +277,8 @@ export function Player({ exercises, usesHearts = false, onFinish, onOutOfHearts 
               Continuar
             </button>
           ) : (
-            exercise.kind !== "match" && (
+            exercise.kind !== "match" &&
+            exercise.kind !== "speak" && (
               <button type="button" className="button" disabled={!ready} onClick={check}>
                 Verificar
               </button>
@@ -237,7 +293,7 @@ export function Player({ exercises, usesHearts = false, onFinish, onOutOfHearts 
         <p>Você vai recomeçar do início na próxima vez. O que já respondeu conta para a revisão.</p>
         <form method="dialog">
           <button className="button">Ficar</button>
-          <Link className="button button-white" href="/">
+          <Link className="button button-white" href={exitHref}>
             Sair
           </Link>
         </form>
@@ -261,7 +317,7 @@ export function OutOfHearts() {
       </p>
       <div className="notice-actions">
         {canPractice && (
-          <Link className="button" href="/praticar">
+          <Link className="button" href="/praticar/revisao">
             Praticar e ganhar uma vida
           </Link>
         )}

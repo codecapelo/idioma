@@ -6,8 +6,8 @@ const DARK = "#8f5228";
 const PALE = "#e0ab78";
 const LINE = "#4b2812";
 
-/** Uma cena por unidade da trilha: acenar, tomar café, a família e o mapa. */
-export type Scene = "wave" | "coffee" | "family" | "map";
+/** Uma cena por unidade da trilha, e as das áreas e da gramática. */
+export type Scene = "wave" | "coffee" | "family" | "map" | "doctor" | "market" | "book";
 
 export function Mascot({ mood = "calm", size = 120 }: { mood?: Mood; size?: number }) {
   return (
@@ -77,6 +77,76 @@ export function MascotScene({ scene, size = 128 }: { scene: Scene; size?: number
             <Capybara mood="cheer" arms="M44 122Q22 110 17 86M118 120q9 12 4 24" />
           </g>
         </>
+      )}
+      {scene === "doctor" && (
+        <g transform="translate(5 2)">
+          <Capybara mood="calm" arms="M42 120q-9 12-4 24M118 120q9 12 4 24" />
+          <path d="M44 113q-10 22-6 40 4 8 18 8h12l6-44Z" fill="#fff" />
+          <path d="M116 113q10 22 6 40-4 8-18 8H92l-6-44Z" fill="#fff" />
+          <path d="m52 113 18 26 4-23ZM108 113l-18 26-4-23Z" fill="#dde5f3" />
+          <path
+            d="M62 112q-2 25 15 27M98 112q3 18-6 26"
+            fill="none"
+            stroke="#1b2550"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+          />
+          <circle cx="82" cy="140" r="6.5" fill="#cf3b24" />
+          <circle cx="82" cy="140" r="2.5" fill="#fff" />
+          <path
+            d="M103 141h10M108 136v10"
+            stroke="#12845a"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+          />
+        </g>
+      )}
+      {scene === "market" && (
+        <g transform="translate(-4 2)">
+          <Capybara mood="cheer" arms="M42 120q-9 12-4 24M114 128q18 4 24-6" />
+          <path d="m74 116 6-3 6 3-3 8 5 22-8 8-8-8 5-22Z" fill="#cf3b24" />
+          <rect x="122" y="66" width="48" height="50" rx="7" fill="#fff" />
+          <rect
+            x="122"
+            y="66"
+            width="48"
+            height="50"
+            rx="7"
+            fill="none"
+            stroke="#1b2550"
+            strokeWidth="3.5"
+          />
+          <path
+            d="m130 105 10-11 8 6 13-20"
+            fill="none"
+            stroke="#12845a"
+            strokeWidth="4.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path d="m152 78 11-2-1 11Z" fill="#12845a" stroke="#12845a" strokeLinejoin="round" />
+        </g>
+      )}
+      {scene === "book" && (
+        <g transform="translate(5 2)">
+          <Capybara mood="calm" />
+          <path d="M36 121q22-9 44 1 22-10 44-1v38q-22-9-44 1-22-10-44-1Z" fill="#2350d6" />
+          <path d="M41 122q20-7 39 2v31q-19-8-39-2ZM119 122q-20-7-39 2v31q19-8 39-2Z" fill="#fff" />
+          <path
+            d="M48 130q12-3 24 1M48 138q12-3 24 1M88 131q12-4 24-1M88 139q12-4 24-1"
+            fill="none"
+            stroke="#a9bfee"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+          <path
+            d="M36 126q-4 14 4 18M124 126q4 14-4 18"
+            fill="none"
+            stroke={DARK}
+            strokeWidth="13"
+            strokeLinecap="round"
+          />
+        </g>
       )}
       {scene === "map" && (
         <g transform="translate(5 2)">

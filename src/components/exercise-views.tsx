@@ -242,7 +242,7 @@ export function Tiles({
   onChange,
   onSkipListening,
 }: {
-  exercise: Of<"build" | "listen">;
+  exercise: Of<"build" | "listen" | "read">;
   locked: boolean;
   mood: Mood;
   onChange: (value: string) => void;
@@ -250,11 +250,12 @@ export function Tiles({
 }) {
   const [chosen, setChosen] = useState<number[]>([]);
   const listening = exercise.kind === "listen";
+  const reading = exercise.kind === "read";
   const { target: sentence, pt } = exercise.sentence;
 
   useEffect(() => {
-    if (listening) speak(sentence);
-  }, [listening, sentence]);
+    if (listening || reading) speak(sentence);
+  }, [listening, reading, sentence]);
 
   function update(next: number[]) {
     setChosen(next);
@@ -264,38 +265,25 @@ export function Tiles({
   return (
     <>
       <h1 className="ask">
-        {listening ? "Monte a frase que você ouvir" : `Monte a frase em ${targetName}`}
+        {listening
+          ? "Monte a frase que você ouvir"
+          : `Monte a frase em ${reading ? "português" : targetName}`}
       </h1>
       {!listening && (
         <Speech mood={mood}>
-          <p className="prompt">{pt}</p>
+          <p className="prompt" lang={reading ? target : undefined}>
+            {reading && <SpeakButton text={sentence} />}
+            {reading ? sentence : pt}
+          </p>
         </Speech>
       )}
       {listening && (
         <Speech mood={mood}>
-          <div className="listen" data-own-enter>
-            <button
-              type="button"
-              className="listen-main"
-              aria-label="Ouvir de novo"
-              onMouseDown={keepFocus}
-              onClick={() => speak(sentence)}
-            >
-              <SpeakerIcon size={40} />
-            </button>
-            <button
-              type="button"
-              className="button button-white"
-              onMouseDown={keepFocus}
-              onClick={() => speak(sentence, { slow: true })}
-            >
-              Ouvir devagar
-            </button>
-          </div>
+          <ListenControls text={sentence} />
         </Speech>
       )}
 
-      <div className="bank" data-own-enter lang={target}>
+      <div className="bank" data-own-enter lang={reading ? "pt-BR" : target}>
         <div className="bank-line" role="group" aria-label="Sua frase">
           {chosen.map((i) => (
             <button
@@ -320,7 +308,7 @@ export function Tiles({
               data-used={chosen.includes(i)}
               onMouseDown={keepFocus}
               onClick={() => {
-                if (!listening) speak(tile);
+                if (!listening && !reading) speak(tile);
                 update([...chosen, i]);
               }}
             >
@@ -339,6 +327,30 @@ export function Tiles({
   );
 }
 
+function ListenControls({ text }: { text: string }) {
+  return (
+    <div className="listen" data-own-enter>
+      <button
+        type="button"
+        className="listen-main"
+        aria-label="Ouvir de novo"
+        onMouseDown={keepFocus}
+        onClick={() => speak(text)}
+      >
+        <SpeakerIcon size={40} />
+      </button>
+      <button
+        type="button"
+        className="button button-white"
+        onMouseDown={keepFocus}
+        onClick={() => speak(text, { slow: true })}
+      >
+        Ouvir devagar
+      </button>
+    </div>
+  );
+}
+
 const SPECIAL = ["á", "é", "í", "ó", "ú", "ñ"];
 
 export function TypeAnswer({
@@ -347,14 +359,35 @@ export function TypeAnswer({
   locked,
   mood,
   onChange,
+  onSkipListening,
 }: {
-  exercise: Of<"type">;
+  exercise: Of<"type" | "dictation">;
   value: string;
   locked: boolean;
   mood: Mood;
   onChange: (value: string) => void;
+  onSkipListening: () => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const [pieces, setPieces] = useState(false);
+  const listening = exercise.kind === "dictation";
+  const { target: sentence, pt } = exercise.sentence;
+
+  useEffect(() => {
+    if (listening) speak(sentence);
+  }, [listening, sentence]);
+
+  if (pieces) {
+    return (
+      <Tiles
+        exercise={{ ...exercise, kind: listening ? "listen" : "build" }}
+        locked={locked}
+        mood={mood}
+        onChange={onChange}
+        onSkipListening={onSkipListening}
+      />
+    );
+  }
 
   function insert(char: string) {
     const field = input.current;
@@ -365,9 +398,9 @@ export function TypeAnswer({
 
   return (
     <>
-      <h1 className="ask">Escreva em {targetName}</h1>
+      <h1 className="ask">{listening ? "Escreva o que você ouvir" : `Escreva em ${targetName}`}</h1>
       <Speech mood={mood}>
-        <p className="prompt">{exercise.sentence.pt}</p>
+        {listening ? <ListenControls text={sentence} /> : <p className="prompt">{pt}</p>}
       </Speech>
       <input
         ref={input}
@@ -376,7 +409,8 @@ export function TypeAnswer({
         value={value}
         readOnly={locked}
         onChange={(event) => onChange(event.target.value)}
-        aria-label={`Sua tradução em ${targetName}`}
+        placeholder="Digite a frase inteira"
+        aria-label={listening ? "O que você ouviu" : `Sua tradução em ${targetName}`}
         autoFocus
         autoComplete="off"
         autoCapitalize="off"
@@ -385,11 +419,12 @@ export function TypeAnswer({
         enterKeyHint="done"
       />
       <div className="accents" data-own-enter>
+        <span>Letras com acento, se precisar:</span>
         {SPECIAL.map((char) => (
           <button
             key={char}
             type="button"
-            className="piece"
+            className="accent"
             disabled={locked}
             onMouseDown={keepFocus}
             onClick={() => insert(char)}
@@ -398,6 +433,25 @@ export function TypeAnswer({
           </button>
         ))}
       </div>
+      {!locked && (
+        <div className="speak-links" data-own-enter>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => {
+              onChange("");
+              setPieces(true);
+            }}
+          >
+            Montar com peças
+          </button>
+          {listening && (
+            <button type="button" className="text-button" onClick={onSkipListening}>
+              Não posso ouvir agora
+            </button>
+          )}
+        </div>
+      )}
     </>
   );
 }

@@ -7,18 +7,18 @@ import { stopSpeaking } from "@/lib/speech";
 import { ArrowIcon } from "./icons";
 import { MascotScene } from "./mascot";
 import { Shell } from "./shell";
-import { unitAnchor, unitLook } from "./unit-look";
+import { unitHref, unitLook, unitRefs } from "./unit-look";
 import { ListenButton, Vocab } from "./vocab";
 
 export function GuideScreen({ unitId, accounts }: { unitId: string; accounts: boolean }) {
   useEffect(() => stopSpeaking, []);
-  const index = activeCourse.units.findIndex((unit) => unit.id === unitId);
-  const unit = activeCourse.units[index];
-  const { tint, scene } = unitLook(index);
+  const ref = unitRefs.find((candidate) => candidate.unit.id === unitId)!;
+  const { unit } = ref;
+  const { tint, scene } = unitLook(ref);
   return (
-    <Shell place="learn" accounts={accounts}>
+    <Shell place={ref.section.scene ? "areas" : "learn"} accounts={accounts}>
       <main className="guide" data-tint={tint}>
-        <Link className="guide-back" href={`/#${unitAnchor(unit.id)}`}>
+        <Link className="guide-back" href={unitHref(ref)}>
           <ArrowIcon size={22} />
           Voltar para a trilha
         </Link>

@@ -159,7 +159,8 @@ export function finishPractice(p: Progress, now: number): Progress {
  * então quem pula para outra unidade segue dali; no fim, voltam as que ficaram para trás.
  */
 export function currentLessonId(p: Progress, orderedIds: string[]): string | undefined {
-  const next = orderedIds.indexOf(p.done.at(-1) ?? "") + 1;
+  const last = p.done.findLast((id) => orderedIds.includes(id));
+  const next = last ? orderedIds.indexOf(last) + 1 : 0;
   return [...orderedIds.slice(next), ...orderedIds.slice(0, next)].find(
     (id) => !p.done.includes(id),
   );

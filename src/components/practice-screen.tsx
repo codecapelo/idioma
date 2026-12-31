@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { activeCourse } from "@/courses";
-import { buildPractice } from "@/lib/exercises";
+import { useAccount } from "@/lib/auth-client";
+import { buildPractice, buildSkill, type Exercise, type Skill } from "@/lib/exercises";
 import {
   finishPractice,
   hearts,
@@ -18,17 +19,53 @@ import { HeartIcon } from "./icons";
 import { Mascot } from "./mascot";
 import { Player } from "./player";
 
-export function PracticeScreen() {
+export type Mode = "review" | Skill;
+
+const TITLES: Record<Mode, string> = {
+  review: "Revisão feita",
+  speak: "Treino de fala feito",
+  listen: "Treino de escuta feito",
+  write: "Treino de escrita feito",
+};
+
+export function PracticeScreen({ mode }: { mode: Mode }) {
   const progress = useProgress();
-  if (!progress) return <div className="loading" aria-busy="true" />;
-  return <Practice initial={progress} />;
+  const { user, pending } = useAccount();
+  if (!progress || (mode === "speak" && pending)) {
+    return <div className="loading" aria-busy="true" />;
+  }
+  if (mode === "speak" && !user) {
+    return (
+      <main className="notice">
+        <Mascot size={150} />
+        <h1>Entre para treinar a fala</h1>
+        <p>
+          Sua gravação vai para um serviço de transcrição, e a conta serve para limitar esse uso. O
+          Dale não guarda o áudio.
+        </p>
+        <div className="notice-actions">
+          <Link className="button" href="/conta">
+            Entrar
+          </Link>
+          <Link className="button button-white" href="/praticar">
+            Voltar
+          </Link>
+        </div>
+      </main>
+    );
+  }
+  return <Practice initial={progress} mode={mode} />;
 }
 
-function Practice({ initial }: { initial: Progress }) {
+function buildSession(progress: Progress, mode: Mode): Exercise[] {
+  return mode === "review"
+    ? buildPractice(activeCourse, practiceItems(progress, Date.now()))
+    : buildSkill(activeCourse, mode, progress.done);
+}
+
+function Practice({ initial, mode }: { initial: Progress; mode: Mode }) {
   // A lista é fixada na entrada; responder muda o progresso, não a sessão.
-  const [exercises] = useState(() =>
-    buildPractice(activeCourse, practiceItems(initial, Date.now())),
-  );
+  const [exercises] = useState(() => buildSession(initial, mode));
   const [result, setResult] = useState<{ mistakes: number; lives: number } | null>(null);
 
   if (exercises.length === 0) {
@@ -56,7 +93,7 @@ function Practice({ initial }: { initial: Progress }) {
               </span>
             ))}
           </div>
-          <h1>Revisão feita</h1>
+          <h1>{TITLES[mode]}</h1>
           <p>
             {result.mistakes === 0
               ? "Nenhum erro."
@@ -66,8 +103,8 @@ function Practice({ initial }: { initial: Progress }) {
         </main>
         <footer className="stage-foot">
           <div className="stage-foot-inner">
-            <Link className="button" href="/">
-              Voltar às lições
+            <Link className="button" href="/praticar">
+              Voltar
             </Link>
           </div>
         </footer>
@@ -78,6 +115,7 @@ function Practice({ initial }: { initial: Progress }) {
   return (
     <Player
       exercises={exercises}
+      exitHref="/praticar"
       onFinish={(mistakes) => {
         const now = Date.now();
         let lives = 0;

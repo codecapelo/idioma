@@ -31,15 +31,27 @@ sem perder nem dobrar XP, e o servidor nunca sobrescreve sem fundir antes.
 
 ## Onde fica cada coisa
 
-- `src/courses/es.ts`: o curso de espanhol. Quatro unidades de quatro lições.
+- `src/courses/es/`: o curso de espanhol. Oito seções em ordem de dificuldade, as áreas (medicina e
+  mercado financeiro) e os assuntos de gramática e escrita. As funções curtas usadas para escrever
+  as lições estão em `src/courses/write.ts`.
 - `src/lib/exercises.ts`: transforma cada lição em exercícios e corrige as respostas.
 - `src/lib/progress.ts`: XP, vidas, dias seguidos e repetição espaçada. Só funções puras.
 - `src/lib/store.ts`: guarda o progresso no `localStorage` do navegador e sabe de que conta ele é.
 - `src/lib/sync.ts`: envia e recebe o progresso da conta.
 - `src/app/api/progress/route.ts`: confere a sessão e salva só na linha de quem entrou.
 - `src/components/tile.tsx`: o desenho dos azulejos, um motivo por unidade.
+- `src/lib/recorder.ts`: grava o microfone e converte para WAV.
+- `src/lib/spoken.ts`: compara a frase pedida com o que foi ouvido, palavra por palavra.
+- `src/app/api/fala/route.ts`: transcreve a gravação, com limite por pessoa e por dia.
 - `src/components/guide-screen.tsx`: o guia de cada unidade, montado com o conteúdo das lições.
 - `src/components/mascot.tsx`: a capivara, suas expressões e a cena de cada unidade.
+
+## Treino de fala
+
+A pessoa repete a frase, o Qwen (pela OpenRouter) transcreve e o app mostra quais palavras ele
+reconheceu. Isso mede se dá para entender, não a pronúncia fina de cada som. Só aparece com
+`SPEECH_OPENROUTER_KEY` preenchida, `db/002_speech_usage.sql` aplicado e a pessoa na conta, porque o
+limite de uso é por conta. O Dale não guarda o áudio.
 
 ## Publicar
 
@@ -49,7 +61,7 @@ Cada envio ao `main` publica o site no Netlify. O adaptador do Next.js está dec
 ## Adicionar uma lição ou um idioma
 
 Uma lição tem uma dica, seis palavras e quatro frases; os exercícios são gerados a partir
-disso. Para outro idioma, crie um arquivo como `es.ts` e inclua-o em `src/courses/index.ts`.
+disso. Para outro idioma, crie uma pasta como `es/` e inclua o curso em `src/courses/index.ts`.
 O app ainda usa só o primeiro curso da lista: falta a tela de escolha de idioma.
 
 Depois de mudar o curso, rode `npm run audio`: ele grava na voz da Sarah (ElevenLabs, pela

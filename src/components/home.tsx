@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { activeCourse, listLessons } from "@/courses";
-import type { Lesson, Unit } from "@/courses/types";
+import { activeCourse, findSection, isArea, lessonIds, type UnitRef } from "@/courses";
+import type { Lesson, Section } from "@/courses/types";
 import { useAccount } from "@/lib/auth-client";
 import {
   currentLessonId,
@@ -24,19 +24,22 @@ import { ArrowIcon, BoltIcon, CheckIcon, FlameIcon, GuideIcon, HeartIcon, StarIc
 import { MascotScene } from "./mascot";
 import { Shell } from "./shell";
 import { Tile } from "./tile";
-import { unitAnchor, unitLook } from "./unit-look";
+import { unitAnchor, unitLook, unitRefs } from "./unit-look";
 
-const orderedIds = listLessons(activeCourse).map((ref) => ref.lesson.id);
+const mainIds = lessonIds(activeCourse.sections);
 
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-export function Home({ accounts }: { accounts: boolean }) {
+/** Sem seção pedida, abre a da próxima lição sugerida. */
+export function Home({ accounts, sectionId }: { accounts: boolean; sectionId?: string }) {
   const progress = useProgress();
   const now = useNow();
+  const asked = sectionId ? findSection(activeCourse, sectionId) : undefined;
+  const area = asked !== undefined && isArea(activeCourse, asked);
   return (
-    <Shell place="learn" accounts={accounts}>
+    <Shell place={area ? "areas" : "learn"} accounts={accounts}>
       {progress ? (
-        <Learn progress={progress} now={now} accounts={accounts} />
+        <Learn progress={progress} now={now} accounts={accounts} asked={asked} />
       ) : (
         <main className="learn" aria-busy="true" />
       )}
@@ -44,28 +47,78 @@ export function Home({ accounts }: { accounts: boolean }) {
   );
 }
 
+function suggestedSection(progress: Progress): Section {
+  const next = currentLessonId(progress, mainIds);
+  const { sections } = activeCourse;
+  return (
+    sections.find((section) => next !== undefined && lessonIds([section]).includes(next)) ??
+    sections[sections.length - 1]
+  );
+}
+
 function Learn({
   progress,
   now,
   accounts,
+  asked,
 }: {
   progress: Progress;
   now: number;
   accounts: boolean;
+  asked: Section | undefined;
 }) {
-  const current = currentLessonId(progress, orderedIds);
+  const section = asked ?? suggestedSection(progress);
+  const units = unitRefs.filter((ref) => ref.section === section);
+  const current = currentLessonId(progress, lessonIds([section]));
   return (
     <main className="learn">
-      <h1 className="sr-only">Dale: {activeCourse.name.toLowerCase()}</h1>
       <div className="rail">
         <Stats progress={progress} now={now} />
         <Goal progress={progress} now={now} />
-        <UnitPicker done={progress.done} />
+        <UnitPicker units={units} done={progress.done} />
         <Review progress={progress} now={now} />
         {accounts && <SaveInvite />}
       </div>
-      <Units done={progress.done} current={current} />
+      <div className="units">
+        <SectionHead section={section} />
+        <Units units={units} done={progress.done} current={current} />
+        <NextSection section={section} />
+      </div>
     </main>
+  );
+}
+
+function SectionHead({ section }: { section: Section }) {
+  const { areas, sections } = activeCourse;
+  const area = areas.includes(section);
+  return (
+    <header className="section-head">
+      <div>
+        <h1>{section.title}</h1>
+        <p>
+          {area ? "Área" : `Seção ${sections.indexOf(section) + 1} de ${sections.length}`}, nível{" "}
+          {section.level}
+        </p>
+      </div>
+      <Link className="button button-white" href={area ? "/areas" : "/secoes"}>
+        {area ? "Ver as áreas" : "Trocar de seção"}
+      </Link>
+    </header>
+  );
+}
+
+function NextSection({ section }: { section: Section }) {
+  const { sections } = activeCourse;
+  const next = sections[sections.indexOf(section) + 1];
+  if (!sections.includes(section) || !next) return null;
+  return (
+    <Link className="next-section" href={`/secao/${next.id}`}>
+      <span>
+        <b>{next.title}</b>
+        <span>A próxima seção, nível {next.level}</span>
+      </span>
+      <ArrowIcon size={24} />
+    </Link>
   );
 }
 
@@ -114,13 +167,14 @@ function Goal({ progress, now }: { progress: Progress; now: number }) {
 }
 
 /** Atalho para qualquer unidade; o mural em miniatura mostra quanto dela já foi feito. */
-function UnitPicker({ done }: { done: string[] }) {
+function UnitPicker({ units, done }: { units: UnitRef[]; done: string[] }) {
   return (
     <nav className="unit-picker" aria-label="Unidades">
-      {activeCourse.units.map((unit, index) => {
+      {units.map((ref) => {
+        const { unit } = ref;
         const painted = unit.lessons.filter((lesson) => done.includes(lesson.id)).length;
         return (
-          <a key={unit.id} href={`#${unitAnchor(unit.id)}`} data-tint={unitLook(index).tint}>
+          <a key={unit.id} href={`#${unitAnchor(unit.id)}`} data-tint={unitLook(ref).tint}>
             <span className="mini-mural" aria-hidden="true">
               {unit.lessons.map((lesson) => (
                 <i key={lesson.id} data-on={done.includes(lesson.id)} />
@@ -148,7 +202,7 @@ function Review({ progress, now }: { progress: Progress; now: number }) {
           ? `${plural(due, "item está", "itens estão")} na hora de rever.`
           : "Tudo em dia. Praticar de novo devolve uma vida."}
       </p>
-      <Link className="button button-white" href="/praticar">
+      <Link className="button button-white" href="/praticar/revisao">
         {due > 0 ? "Revisar" : "Praticar"}
       </Link>
     </section>
@@ -172,7 +226,15 @@ function SaveInvite() {
 /** Curva da trilha, em relação ao centro. Unidades alternadas espelham. */
 const CURVE = [0, 4.5, 3, -2.5];
 
-function Units({ done, current }: { done: string[]; current: string | undefined }) {
+function Units({
+  units,
+  done,
+  current,
+}: {
+  units: UnitRef[];
+  done: string[];
+  current: string | undefined;
+}) {
   const [open, setOpen] = useState<string | null>(null);
 
   // O balão fecha ao tocar fora dele ou com Esc.
@@ -196,11 +258,11 @@ function Units({ done, current }: { done: string[]; current: string | undefined 
   }, [open]);
 
   return (
-    <div className="units">
-      {activeCourse.units.map((unit, i) => (
+    <>
+      {units.map((ref, i) => (
         <UnitSection
-          key={unit.id}
-          unit={unit}
+          key={ref.unit.id}
+          unitRef={ref}
           index={i}
           done={done}
           current={current}
@@ -209,7 +271,7 @@ function Units({ done, current }: { done: string[]; current: string | undefined 
         />
       ))}
       {current && <BackToCurrent current={current} />}
-    </div>
+    </>
   );
 }
 
@@ -256,20 +318,21 @@ const STATE_LABEL: Record<StepState, string> = {
 };
 
 function UnitSection({
-  unit,
+  unitRef,
   index,
   done,
   current,
   open,
   onToggle,
 }: {
-  unit: Unit;
+  unitRef: UnitRef;
   index: number;
   done: string[];
   current: string | undefined;
   open: string | null;
   onToggle: (id: string) => void;
 }) {
+  const { unit } = unitRef;
   const anchor = unitAnchor(unit.id);
   const section = useRef<HTMLElement>(null);
   const currentStep = useRef<HTMLLIElement>(null);
@@ -277,7 +340,7 @@ function UnitSection({
   const painted = unit.lessons.filter((lesson) => done.includes(lesson.id)).length;
   const complete = painted === total;
   const side = index % 2 === 0 ? 1 : -1;
-  const { tint, scene } = unitLook(index);
+  const { tint, scene, motif } = unitLook(unitRef);
 
   // Quem já avançou volta para onde parou; se a lição já está à vista, nada se mexe.
   // Um endereço com unidade, como o do guia, tem preferência.
@@ -352,7 +415,7 @@ function UnitSection({
             {unit.lessons.map((lesson, i) => (
               <Tile
                 key={lesson.id}
-                motif={index}
+                motif={motif}
                 position={i}
                 state={done.includes(lesson.id) ? "painted" : "locked"}
               />
