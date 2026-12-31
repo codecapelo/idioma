@@ -36,7 +36,7 @@ export function Shell({
               className="nav-link"
               aria-current={place === "learn" ? "page" : undefined}
             >
-              <span className="nav-icon" data-tint="cobalt">
+              <span className="nav-icon">
                 <HomeIcon size={28} />
               </span>
               Aprender
@@ -44,7 +44,7 @@ export function Shell({
           </li>
           <li>
             <Link href="/praticar" className="nav-link">
-              <span className="nav-icon" data-tint="tomato">
+              <span className="nav-icon">
                 <PracticeIcon size={28} />
                 {due > 0 && (
                   <span className="badge">
@@ -72,7 +72,7 @@ function AccountLink({ current }: { current: boolean }) {
   const { data, isPending } = authClient.useSession();
   return (
     <Link href="/conta" className="nav-link" aria-current={current ? "page" : undefined}>
-      <span className="nav-icon" data-tint="copper">
+      <span className="nav-icon">
         <PersonIcon size={28} />
       </span>
       {data || isPending ? "Conta" : "Entrar"}

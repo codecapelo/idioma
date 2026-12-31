@@ -1,15 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { activeCourse, listLessons } from "@/courses";
-import type { Unit } from "@/courses/types";
+import type { Lesson, Unit } from "@/courses/types";
 import { authClient } from "@/lib/auth-client";
 import {
   currentLessonId,
   DAILY_GOAL,
   dueCount,
   hearts,
+  LESSON_XP,
   MAX_HEARTS,
   nextHeartIn,
   streak,
@@ -19,8 +20,8 @@ import {
 } from "@/lib/progress";
 import { useProgress } from "@/lib/store";
 import { useNow } from "@/lib/use-now";
-import { BoltIcon, CheckIcon, FlameIcon, HeartIcon, LockIcon, StarIcon } from "./icons";
-import { Mascot } from "./mascot";
+import { ArrowIcon, BoltIcon, CheckIcon, FlameIcon, HeartIcon, LockIcon, StarIcon } from "./icons";
+import { MascotScene, type Scene } from "./mascot";
 import { Shell } from "./shell";
 import { Tile } from "./tile";
 
@@ -61,11 +62,7 @@ function Learn({
         <Review progress={progress} now={now} />
         {accounts && <SaveInvite />}
       </div>
-      <div className="units">
-        {activeCourse.units.map((unit, i) => (
-          <UnitSection key={unit.id} unit={unit} index={i} done={progress.done} current={current} />
-        ))}
-      </div>
+      <Units done={progress.done} current={current} />
     </main>
   );
 }
@@ -98,14 +95,15 @@ function Goal({ progress, now }: { progress: Progress; now: number }) {
   const today = xpToday(progress, now);
   const wait = nextHeartIn(progress, now);
   return (
-    <section className="card">
+    <section className="card goal" data-tint="bolt">
+      <BoltIcon size={44} />
       <label className="card-title" htmlFor="goal">
-        {today >= DAILY_GOAL ? "Meta de hoje cumprida" : "Meta de hoje"}
+        {today >= DAILY_GOAL ? "Meta de hoje cumprida" : `Ganhe ${DAILY_GOAL} XP hoje`}
       </label>
       <div className="goal-line">
         <progress id="goal" max={DAILY_GOAL} value={Math.min(today, DAILY_GOAL)} />
         <span>
-          {today} de {DAILY_GOAL} XP
+          {today} de {DAILY_GOAL}
         </span>
       </div>
       {wait !== null && <p>Próxima vida em {Math.ceil(wait / 60000)} min</p>}
@@ -146,25 +144,114 @@ function SaveInvite() {
 }
 
 const TINTS = ["cobalt", "tomato", "copper", "bougainvillea"];
+const SCENES: Scene[] = ["wave", "coffee", "family", "map"];
 /** Curva da trilha, em relação ao centro. Unidades alternadas espelham. */
 const CURVE = [0, 4.5, 3, -2.5];
+
+function Units({ done, current }: { done: string[]; current: string | undefined }) {
+  const [open, setOpen] = useState<string | null>(null);
+
+  // O balão fecha ao tocar fora dele ou com Esc.
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: PointerEvent) => {
+      const inside = (event.target as Element).closest?.("[data-open='true']");
+      if (!inside) setOpen(null);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      document.getElementById(`step-${open}`)?.focus();
+      setOpen(null);
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div className="units">
+      {activeCourse.units.map((unit, i) => (
+        <UnitSection
+          key={unit.id}
+          unit={unit}
+          index={i}
+          done={done}
+          current={current}
+          open={open}
+          onToggle={(id) => setOpen((was) => (was === id ? null : id))}
+        />
+      ))}
+      {current && <BackToCurrent current={current} />}
+    </div>
+  );
+}
+
+/** Aparece quando a lição atual saiu da tela e aponta para o lado em que ela está. */
+function BackToCurrent({ current }: { current: string }) {
+  const [away, setAway] = useState<"up" | "down" | null>(null);
+
+  useEffect(() => {
+    const step = document.getElementById(`step-${current}`);
+    if (!step) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setAway(null);
+      else setAway(entry.boundingClientRect.top < 0 ? "up" : "down");
+    });
+    observer.observe(step);
+    return () => observer.disconnect();
+  }, [current]);
+
+  if (!away) return null;
+  return (
+    <button
+      type="button"
+      className="button button-white back-to-current"
+      data-away={away}
+      aria-label="Voltar para a lição atual"
+      onClick={() => {
+        const step = document.getElementById(`step-${current}`);
+        const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        step?.focus({ preventScroll: true });
+        step?.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+      }}
+    >
+      <ArrowIcon size={26} />
+    </button>
+  );
+}
+
+type StepState = "done" | "current" | "locked";
+
+const STATE_LABEL: Record<StepState, string> = {
+  done: ", concluída",
+  current: ", próxima lição",
+  locked: ", ainda fechada",
+};
 
 function UnitSection({
   unit,
   index,
   done,
   current,
+  open,
+  onToggle,
 }: {
   unit: Unit;
   index: number;
   done: string[];
   current: string | undefined;
+  open: string | null;
+  onToggle: (id: string) => void;
 }) {
   const currentStep = useRef<HTMLLIElement>(null);
+  const total = unit.lessons.length;
   const painted = unit.lessons.filter((lesson) => done.includes(lesson.id)).length;
-  const complete = painted === unit.lessons.length;
+  const complete = painted === total;
   const side = index % 2 === 0 ? 1 : -1;
-  const isCurrent = unit.lessons.some((lesson) => lesson.id === current);
+  const reached = painted > 0 || unit.lessons.some((lesson) => lesson.id === current);
 
   // Quem já avançou volta para onde parou; se a lição já está à vista, nada se mexe.
   useEffect(() => {
@@ -183,44 +270,41 @@ function UnitSection({
       </header>
       <ol className="path">
         {unit.lessons.map((lesson, i) => {
-          const state = done.includes(lesson.id)
+          const state: StepState = done.includes(lesson.id)
             ? "done"
             : lesson.id === current
               ? "current"
               : "locked";
-          const content = (
-            <>
-              {state === "current" && <span className="step-call">Começar</span>}
-              <span className="step-button">
-                {state === "done" && <CheckIcon size={38} />}
-                {state === "current" && <StarIcon size={40} />}
-                {state === "locked" && <LockIcon size={34} />}
-              </span>
-              <span className="step-label">
-                {lesson.title}
-                <span className="sr-only">
-                  {state === "done" && ", concluída"}
-                  {state === "current" && ", próxima lição"}
-                  {state === "locked" && ", ainda fechada"}
-                </span>
-              </span>
-            </>
-          );
+          const isOpen = open === lesson.id;
           return (
             <li
               key={lesson.id}
               data-state={state}
+              data-open={isOpen}
               ref={state === "current" ? currentStep : undefined}
               style={{ "--shift": `${CURVE[i] * side}rem` } as CSSProperties}
             >
-              {state === "locked" ? (
-                <span className="step" data-state={state}>
-                  {content}
+              <button
+                type="button"
+                id={`step-${lesson.id}`}
+                className="step"
+                data-state={state}
+                aria-expanded={isOpen}
+                onClick={() => onToggle(lesson.id)}
+              >
+                {state === "current" && !isOpen && <span className="step-call">Começar</span>}
+                <span className="step-button">
+                  {state === "done" && <CheckIcon size={38} />}
+                  {state === "current" && <StarIcon size={40} />}
+                  {state === "locked" && <LockIcon size={34} />}
                 </span>
-              ) : (
-                <Link className="step" data-state={state} href={`/licao/${lesson.id}`}>
-                  {content}
-                </Link>
+                <span className="step-label">
+                  {lesson.title}
+                  <span className="sr-only">{STATE_LABEL[state]}</span>
+                </span>
+              </button>
+              {isOpen && (
+                <StepCard lesson={lesson} state={state} position={`Lição ${i + 1} de ${total}`} />
               )}
             </li>
           );
@@ -240,16 +324,44 @@ function UnitSection({
             {complete
               ? "Mural completo"
               : painted > 0
-                ? `${painted} de ${unit.lessons.length} azulejos pintados`
+                ? `${painted} de ${total} azulejos pintados`
                 : "Cada lição pinta um azulejo"}
           </p>
         </li>
-        {isCurrent && (
-          <li className="path-mascot" data-side={side} aria-hidden="true">
-            <Mascot size={124} />
-          </li>
-        )}
+        <li className="path-mascot" data-side={side} data-asleep={!reached} aria-hidden="true">
+          <MascotScene scene={SCENES[index % SCENES.length]} />
+        </li>
       </ol>
     </section>
+  );
+}
+
+function StepCard({
+  lesson,
+  state,
+  position,
+}: {
+  lesson: Lesson;
+  state: StepState;
+  position: string;
+}) {
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    card.current?.scrollIntoView({ block: "nearest" });
+  }, []);
+  return (
+    <div className="step-card" data-state={state} ref={card}>
+      <h3>{lesson.title}</h3>
+      {state === "locked" ? (
+        <p>Termine as lições anteriores para abrir esta.</p>
+      ) : (
+        <>
+          <p>{state === "done" ? `${position}, concluída` : position}</p>
+          <Link className="button" href={`/licao/${lesson.id}`}>
+            {state === "done" ? "Refazer" : "Começar"} e ganhar {LESSON_XP} XP
+          </Link>
+        </>
+      )}
+    </div>
   );
 }

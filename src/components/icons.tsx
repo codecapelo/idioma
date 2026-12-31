@@ -58,31 +58,74 @@ function Solid({ size = 24, d }: Props & { d: string }) {
   );
 }
 
-export const HomeIcon = (props: Props) => (
-  <Solid
-    {...props}
-    d="M10.7 2.9a2 2 0 0 1 2.6 0l7.9 6.7a2 2 0 0 1 .8 1.6V19a3 3 0 0 1-3 3h-4v-6a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v6H5a3 3 0 0 1-3-3v-7.8a2 2 0 0 1 .8-1.6Z"
-  />
-);
-
-export function PracticeIcon({ size = 24 }: Props) {
+export function HomeIcon({ size = 24 }: Props) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <rect x="7" y="10" width="10" height="4" />
-      <rect x="4" y="4" width="5" height="16" rx="2" />
-      <rect x="15" y="4" width="5" height="16" rx="2" />
-      <rect x="0.5" y="8" width="4.5" height="8" rx="1.5" />
-      <rect x="19" y="8" width="4.5" height="8" rx="1.5" />
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#ffc42e" d="M4.5 10 12 4l7.5 6v9.5a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2Z" />
+      <path fill="#2350d6" d="M9.3 21.5V16a2.7 2.7 0 0 1 5.4 0v5.5Z" />
+      <path
+        fill="none"
+        stroke="#cf3b24"
+        strokeWidth="3.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M2.8 11.4 12 3.9l9.2 7.5"
+      />
     </svg>
   );
 }
 
-export const PersonIcon = (props: Props) => (
-  <Solid
-    {...props}
-    d="M12 2.5a5 5 0 1 1 0 10 5 5 0 0 1 0-10ZM12 14c5 0 9 2.7 9 6a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20c0-3.3 4-6 9-6Z"
-  />
-);
+export function PracticeIcon({ size = 24 }: Props) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <g transform="rotate(-24 12 12)">
+        <rect x="7" y="10.2" width="10" height="3.6" fill="#1b2550" />
+        <rect x="0.8" y="7.6" width="4.6" height="8.8" rx="1.6" fill="#7da0f5" />
+        <rect x="18.6" y="7.6" width="4.6" height="8.8" rx="1.6" fill="#7da0f5" />
+        <rect x="4" y="4.4" width="5" height="15.2" rx="2" fill="#2350d6" />
+        <rect x="15" y="4.4" width="5" height="15.2" rx="2" fill="#2350d6" />
+      </g>
+    </svg>
+  );
+}
+
+/** A própria capivara, em miniatura. */
+export function PersonIcon({ size = 24 }: Props) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="4.6" cy="9.4" r="2.4" fill="#8f5228" />
+      <circle cx="19.4" cy="9.4" r="2.4" fill="#8f5228" />
+      <rect x="2.6" y="7" width="18.8" height="15.4" rx="7" fill="#c07f49" />
+      <rect x="6" y="14" width="12" height="7.4" rx="3.7" fill="#e0ab78" />
+      <circle cx="7.4" cy="12.3" r="1.4" fill="#4b2812" />
+      <circle cx="16.6" cy="12.3" r="1.4" fill="#4b2812" />
+      <path
+        d="M9.6 17.6q2.4 2 4.8 0"
+        fill="none"
+        stroke="#4b2812"
+        strokeWidth="1.3"
+        strokeLinecap="round"
+      />
+      <circle cx="12" cy="4.6" r="3.2" fill="#f5871f" />
+      <path d="M12.4 1.8q2-1.8 4.2-.6-1.6 2-4.2.6Z" fill="#12845a" />
+    </svg>
+  );
+}
+
+export function ArrowIcon({ size = 24 }: Props) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="3.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M12 20V4.5M5 11l7-7 7 7"
+      />
+    </svg>
+  );
+}
 
 export const StarIcon = (props: Props) => (
   <Solid

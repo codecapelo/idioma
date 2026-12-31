@@ -38,7 +38,7 @@ sem perder nem dobrar XP, e o servidor nunca sobrescreve sem fundir antes.
 - `src/lib/sync.ts`: envia e recebe o progresso da conta.
 - `src/app/api/progress/route.ts`: confere a sessão e salva só na linha de quem entrou.
 - `src/components/tile.tsx`: o desenho dos azulejos, um motivo por unidade.
-- `src/components/mascot.tsx`: a capivara e suas expressões.
+- `src/components/mascot.tsx`: a capivara, suas expressões e a cena de cada unidade.
 
 ## Adicionar uma lição ou um idioma
 

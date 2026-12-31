@@ -6,6 +6,9 @@ const DARK = "#8f5228";
 const PALE = "#e0ab78";
 const LINE = "#4b2812";
 
+/** Uma cena por unidade da trilha: acenar, tomar café, a família e o mapa. */
+export type Scene = "wave" | "coffee" | "family" | "map";
+
 export function Mascot({ mood = "calm", size = 120 }: { mood?: Mood; size?: number }) {
   return (
     <svg
@@ -16,13 +19,97 @@ export function Mascot({ mood = "calm", size = 120 }: { mood?: Mood; size?: numb
       viewBox="0 0 160 168"
       aria-hidden="true"
     >
-      <g fill="none" stroke={DARK} strokeWidth="15" strokeLinecap="round">
-        {mood === "cheer" ? (
-          <path d="M44 122Q22 110 17 86M116 122q22-12 27-36" />
-        ) : (
-          <path d="M42 120q-9 12-4 24M118 120q9 12 4 24" />
-        )}
-      </g>
+      <Capybara
+        mood={mood}
+        arms={
+          mood === "cheer"
+            ? "M44 122Q22 110 17 86M116 122q22-12 27-36"
+            : "M42 120q-9 12-4 24M118 120q9 12 4 24"
+        }
+      />
+    </svg>
+  );
+}
+
+export function MascotScene({ scene, size = 128 }: { scene: Scene; size?: number }) {
+  return (
+    <svg
+      className="mascot"
+      width={size}
+      height={size * 1.05}
+      viewBox="0 0 170 178"
+      aria-hidden="true"
+    >
+      <ellipse cx="85" cy="165" rx="78" ry="12" fill="#dde5f3" />
+      {scene === "wave" && (
+        <g transform="translate(1 2)">
+          <Capybara mood="cheer" arms="M42 120q-9 12-4 24M116 122q24-14 30-44" />
+          <path
+            d="M137 56q8-1 12 6M136 44q15-2 22 11"
+            fill="none"
+            stroke="#a9bfee"
+            strokeWidth="4"
+            strokeLinecap="round"
+          />
+        </g>
+      )}
+      {scene === "coffee" && (
+        <g transform="translate(-3 2)">
+          <Capybara mood="calm" arms="M42 120q-9 12-4 24M114 128q18 4 26-12" />
+          <path d="M156 96h4a7 7 0 0 1 0 14h-4" fill="none" stroke="#9c2614" strokeWidth="5" />
+          <path d="M127 88h31v20a11 11 0 0 1-11 11h-9a11 11 0 0 1-11-11Z" fill="#cf3b24" />
+          <path d="M127 95h31v7h-31Z" fill="#ffc42e" />
+          <path
+            d="M137 80q-5-6 0-11t0-11M149 80q-5-6 0-11t0-11"
+            fill="none"
+            stroke="#a9bfee"
+            strokeWidth="4"
+            strokeLinecap="round"
+          />
+        </g>
+      )}
+      {scene === "family" && (
+        <>
+          <g transform="translate(-14 2)">
+            <Capybara mood="calm" arms="M42 120q-9 12-4 24M116 120q14 6 18 16" />
+          </g>
+          <g transform="translate(94 82) scale(0.5)">
+            <Capybara mood="cheer" arms="M44 122Q22 110 17 86M118 120q9 12 4 24" />
+          </g>
+        </>
+      )}
+      {scene === "map" && (
+        <g transform="translate(5 2)">
+          <Capybara mood="calm" />
+          <path d="m40 122 27-7 27 7 27-7v36l-27 7-27-7-27 7Z" fill="#ffe9ad" />
+          <path d="m67 115 27 7v36l-27-7Z" fill="#ffd66e" />
+          <path
+            d="M50 146q8-14 18-8t16-2 16-4"
+            fill="none"
+            stroke="#12845a"
+            strokeWidth="3.5"
+            strokeDasharray="1 6.5"
+            strokeLinecap="round"
+          />
+          <path d="M107 138q-9-9-9-14a9 9 0 0 1 18 0q0 5-9 14Z" fill="#cf3b24" />
+          <circle cx="107" cy="124" r="3.2" fill="#fff" />
+          <path
+            d="M36 124q-3 14 5 17M124 124q3 12-4 15"
+            fill="none"
+            stroke={DARK}
+            strokeWidth="13"
+            strokeLinecap="round"
+          />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+function Capybara({ mood, arms }: { mood: Mood; arms?: string }) {
+  return (
+    <>
+      {arms && <path d={arms} fill="none" stroke={DARK} strokeWidth="15" strokeLinecap="round" />}
       <ellipse cx="60" cy="159" rx="16" ry="8" fill={DARK} />
       <ellipse cx="100" cy="159" rx="16" ry="8" fill={DARK} />
       <rect x="36" y="92" width="88" height="68" rx="34" fill={FUR} />
@@ -105,7 +192,7 @@ export function Mascot({ mood = "calm", size = 120 }: { mood?: Mood; size?: numb
         />
         <path d="M81 6q8-8 18-3-6 9-18 3Z" fill="#12845a" />
       </g>
-    </svg>
+    </>
   );
 }
 
