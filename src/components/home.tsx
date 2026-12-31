@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { activeCourse, listLessons } from "@/courses";
 import type { Lesson, Unit } from "@/courses/types";
-import { authClient } from "@/lib/auth-client";
+import { useAccount } from "@/lib/auth-client";
 import {
   currentLessonId,
   DAILY_GOAL,
@@ -130,8 +130,8 @@ function Review({ progress, now }: { progress: Progress; now: number }) {
 }
 
 function SaveInvite() {
-  const { data, isPending } = authClient.useSession();
-  if (data || isPending) return null;
+  const { user, pending } = useAccount();
+  if (user || pending) return null;
   return (
     <section className="card card-wide">
       <h2 className="card-title">Salve seu progresso</h2>

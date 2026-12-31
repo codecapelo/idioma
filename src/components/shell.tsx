@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { authClient } from "@/lib/auth-client";
+import { useAccount } from "@/lib/auth-client";
 import { dueCount } from "@/lib/progress";
 import { useProgress } from "@/lib/store";
 import { useNow } from "@/lib/use-now";
@@ -69,13 +69,13 @@ export function Shell({
 }
 
 function AccountLink({ current }: { current: boolean }) {
-  const { data, isPending } = authClient.useSession();
+  const { user, pending } = useAccount();
   return (
     <Link href="/conta" className="nav-link" aria-current={current ? "page" : undefined}>
       <span className="nav-icon">
         <PersonIcon size={28} />
       </span>
-      {data || isPending ? "Conta" : "Entrar"}
+      {user || pending ? "Conta" : "Entrar"}
     </Link>
   );
 }

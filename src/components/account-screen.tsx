@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { authClient } from "@/lib/auth-client";
+import { authClient, useAccount } from "@/lib/auth-client";
+import { loadPendingCode, savePendingCode } from "@/lib/pending-code";
 import { totalXp } from "@/lib/progress";
 import { resetProgress, useProgress } from "@/lib/store";
 import { syncNow, useSyncStatus, type SyncStatus } from "@/lib/sync";
@@ -38,28 +39,28 @@ async function attempt(call: () => Promise<{ error: unknown }>): Promise<string 
 }
 
 export function AccountScreen() {
-  const { data, isPending } = authClient.useSession();
+  const { user, pending } = useAccount();
   return (
     <Shell place="account" accounts>
-      <main className="account" aria-busy={isPending}>
-        <Mascot mood={data ? "cheer" : "calm"} size={150} />
-        {isPending ? null : data ? (
-          <Account userId={data.user.id} email={data.user.email} />
-        ) : (
-          <SignIn />
-        )}
+      <main className="account" aria-busy={pending}>
+        <Mascot mood={user ? "cheer" : "calm"} size={150} />
+        {pending ? null : user ? <Account userId={user.id} email={user.email} /> : <SignIn />}
       </main>
     </Shell>
   );
 }
 
 function SignIn() {
+  // Este formulário só existe no navegador, depois que a sessão responde.
+  const [resumed] = useState(loadPendingCode);
   const [email, setEmail] = useState("");
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [sentTo, setSentTo] = useState(resumed?.email ?? null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [wait, setWait] = useState(0);
+  const [wait, setWait] = useState(() =>
+    resumed ? Math.max(0, RESEND_WAIT - Math.floor((Date.now() - resumed.at) / 1000)) : 0,
+  );
 
   useEffect(() => {
     if (wait === 0) return;
@@ -76,6 +77,7 @@ function SignIn() {
     setBusy(false);
     setProblem(failure);
     if (failure) return;
+    savePendingCode({ email: to, at: Date.now() });
     setSentTo(to);
     setCode("");
     setWait(RESEND_WAIT);
@@ -89,6 +91,7 @@ function SignIn() {
     const failure = await attempt(() =>
       authClient.signIn.emailOtp({ email: sentTo, otp: code.replace(/\s/g, "") }),
     );
+    if (!failure) savePendingCode(null);
     setBusy(false);
     setProblem(failure);
   }
@@ -130,8 +133,8 @@ function SignIn() {
     <form className="account-form" onSubmit={enter}>
       <h1>Digite o código</h1>
       <p>
-        Enviamos um código de 6 números para <b>{sentTo}</b>. Se não chegar em um minuto, olhe o
-        spam.
+        Enviamos um código de 6 números para <b>{sentTo}</b>. Ele vale por 5 minutos, e você pode
+        sair desta página para buscá-lo. Se não chegar, olhe o spam.
       </p>
       <label htmlFor="code">Código</label>
       <input
@@ -165,6 +168,8 @@ function SignIn() {
           type="button"
           className="text-button"
           onClick={() => {
+            savePendingCode(null);
+            setEmail(sentTo);
             setSentTo(null);
             setProblem(null);
           }}
