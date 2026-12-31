@@ -246,3 +246,71 @@ export const CardsIcon = (props: Props) => (
     d="M5 5.500A2.5 2.5 0 0 1 7.5 3h9A2.5 2.5 0 0 1 19 5.500V7H7.500A2.5 2.5 0 0 0 5 9.500ZM8.5 9h11A2.5 2.5 0 0 1 22 11.500v7a2.5 2.5 0 0 1-2.5 2.500h-11A2.5 2.5 0 0 1 6 18.500v-7A2.5 2.5 0 0 1 8.5 9Z"
   />
 );
+
+export function InfinityIcon({ size = 24 }: Props) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M12 12c-2-3-3.700-4.500-6-4.500a4.500 4.500 0 0 0 0 9c2.300 0 4-1.500 6-4.500Zm0 0c2 3 3.700 4.500 6 4.500a4.500 4.500 0 0 0 0-9c-2.300 0-4 1.500-6 4.500Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.6"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function TilesIcon({ size = 24 }: Props) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M3 5a2 2 0 0 1 2-2h6v8H3ZM13 3h6a2 2 0 0 1 2 2v6h-8ZM3 13h8v8H5a2 2 0 0 1-2-2ZM13 13h8v6a2 2 0 0 1-2 2h-6Z"
+      />
+      <path fill="#fff" opacity="0.55" d="m12 6 6 6-6 6-6-6Z" />
+    </svg>
+  );
+}
+
+const DIVISION_COLORS = ["#b5673a", "#d08a3c", "#94a3bd", "#e3a008", "#2350d6", "#2aa7bd"];
+
+/** O escudo da divisão, da cor do material. Sem divisão, usa a cor do texto. */
+export function ShieldIcon({ size = 24, division }: Props & { division?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill={division === undefined ? "currentColor" : DIVISION_COLORS[division]}
+        d="M4 3.500h16a1 1 0 0 1 1 1V12c0 5-3.500 8.500-9 10.500C6.500 20.500 3 17 3 12V4.500a1 1 0 0 1 1-1Z"
+      />
+      <path fill="#fff" opacity="0.6" d="m12 6.500 5 5.500-5 5.500L7 12Z" />
+    </svg>
+  );
+}
+
+export const PodiumIcon = (props: Props) => (
+  <Solid
+    {...props}
+    d="M9 9.500a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1V21H9ZM2 14.500a1 1 0 0 1 1-1h4.500V21H2ZM16.500 16H21a1 1 0 0 1 1 1v4h-5.500ZM12 1l1.100 2.300 2.500.300-1.800 1.700.400 2.500L12 6.600 9.800 7.800l.400-2.500-1.800-1.700 2.500-.300Z"
+  />
+);
+
+export function ConfettiIcon({ size = 24 }: Props) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#ffc42e" d="m7.500 8.500 8 8L3.300 21.500a.7.7 0 0 1-.9-.9Z" />
+      <path
+        d="M13 8q-1-3 1-5M16 11q3 1 5-1"
+        fill="none"
+        stroke="#cf3b24"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <g fill="#2350d6">
+        <circle cx="18.500" cy="5.500" r="1.500" />
+        <circle cx="9" cy="4" r="1.300" />
+        <circle cx="20" cy="15" r="1.300" />
+      </g>
+    </svg>
+  );
+}

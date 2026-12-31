@@ -1,191 +1,45 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useState, type FormEvent } from "react";
 import { authClient, useAccount } from "@/lib/auth-client";
-import { loadPendingCode, savePendingCode } from "@/lib/pending-code";
+import { NAME_MAX, TINTS, type Me, type Tint } from "@/lib/people";
+import { saveProfile, useMe } from "@/lib/people-client";
 import { totalXp } from "@/lib/progress";
 import { resetProgress, useProgress } from "@/lib/store";
 import { syncNow, useSyncStatus, type SyncStatus } from "@/lib/sync";
+import { ArrowIcon } from "./icons";
 import { Mascot } from "./mascot";
+import { Avatar } from "./profile-parts";
 import { Shell } from "./shell";
-
-const RESEND_WAIT = 30;
-
-const messages: Record<string, string> = {
-  INVALID_OTP: "Esse código não confere. Use o do e-mail mais recente.",
-  OTP_EXPIRED: "Esse código venceu. Peça outro.",
-  TOO_MANY_ATTEMPTS: "Foram tentativas demais com esse código. Peça outro.",
-  INVALID_EMAIL: "Confira o endereço de e-mail.",
-};
-
-/** O código original do servidor vem em `error.code`; o de fora é uma tradução genérica. */
-type Failure = { status?: number; error?: { code?: string } };
-
-function explain(error: Failure | null | undefined): string {
-  const known = messages[error?.error?.code ?? ""];
-  if (known) return known;
-  if (error?.status === 429) return "Foram pedidos demais. Espere um minuto e tente de novo.";
-  return "Não foi possível falar com o servidor. Confira a conexão e tente de novo.";
-}
-
-/** Falhas de rede chegam como exceção; as do servidor, em `error`. */
-async function attempt(call: () => Promise<{ error: unknown }>): Promise<string | null> {
-  try {
-    const { error } = await call();
-    return error ? explain(error as Failure) : null;
-  } catch (cause) {
-    return explain(cause as Failure);
-  }
-}
+import { attempt, Problem, SignIn } from "./sign-in";
 
 export function AccountScreen() {
   const { user, pending } = useAccount();
   return (
-    <Shell place="account" accounts>
+    <Shell place="profile" accounts>
       <main className="account" aria-busy={pending}>
-        <Mascot mood={user ? "cheer" : "calm"} size={150} />
-        {pending ? null : user ? <Account userId={user.id} email={user.email} /> : <SignIn />}
+        {!user && <Mascot size={150} />}
+        {pending ? null : user ? (
+          <>
+            <Link className="guide-back" href="/perfil">
+              <ArrowIcon size={22} />
+              Seu perfil
+            </Link>
+            <EditProfile userId={user.id} />
+            <Account userId={user.id} email={user.email} />
+          </>
+        ) : (
+          <>
+            <div className="gate-head">
+              <h1>Leve seu progresso com você</h1>
+              <p>Continue em qualquer aparelho. O que você já fez aqui vai junto.</p>
+            </div>
+            <SignIn />
+          </>
+        )}
       </main>
     </Shell>
-  );
-}
-
-function SignIn() {
-  // Este formulário só existe no navegador, depois que a sessão responde.
-  const [resumed] = useState(loadPendingCode);
-  const [email, setEmail] = useState("");
-  const [sentTo, setSentTo] = useState(resumed?.email ?? null);
-  const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [wait, setWait] = useState(() =>
-    resumed ? Math.max(0, RESEND_WAIT - Math.floor((Date.now() - resumed.at) / 1000)) : 0,
-  );
-
-  useEffect(() => {
-    if (wait === 0) return;
-    const timer = setTimeout(() => setWait(wait - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [wait]);
-
-  async function send(to: string) {
-    setBusy(true);
-    setProblem(null);
-    const failure = await attempt(() =>
-      authClient.emailOtp.sendVerificationOtp({ email: to, type: "sign-in" }),
-    );
-    setBusy(false);
-    setProblem(failure);
-    if (failure) return;
-    savePendingCode({ email: to, at: Date.now() });
-    setSentTo(to);
-    setCode("");
-    setWait(RESEND_WAIT);
-  }
-
-  async function enter(event: FormEvent) {
-    event.preventDefault();
-    if (!sentTo || busy) return;
-    setBusy(true);
-    setProblem(null);
-    const failure = await attempt(() =>
-      authClient.signIn.emailOtp({ email: sentTo, otp: code.replace(/\s/g, "") }),
-    );
-    if (!failure) savePendingCode(null);
-    setBusy(false);
-    setProblem(failure);
-  }
-
-  if (!sentTo) {
-    return (
-      <form
-        className="account-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!busy) void send(email.trim().toLowerCase());
-        }}
-      >
-        <h1>Leve seu progresso com você</h1>
-        <p>
-          Entre com seu e-mail para continuar em qualquer aparelho. O que você já fez aqui vai
-          junto, e não há senha para lembrar.
-        </p>
-        <label htmlFor="email">E-mail</label>
-        <input
-          id="email"
-          className="field"
-          type="email"
-          required
-          autoComplete="email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          aria-describedby="problem"
-        />
-        <Problem text={problem} />
-        <button className="button" disabled={busy}>
-          {busy ? "Enviando" : "Enviar código"}
-        </button>
-      </form>
-    );
-  }
-
-  return (
-    <form className="account-form" onSubmit={enter}>
-      <h1>Digite o código</h1>
-      <p>
-        Enviamos um código de 6 números para <b>{sentTo}</b>. Ele vale por 5 minutos, e você pode
-        sair desta página para buscá-lo. Se não chegar, olhe o spam.
-      </p>
-      <label htmlFor="code">Código</label>
-      <input
-        id="code"
-        className="field code"
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        pattern="\s*(\d\s*){6}"
-        title="6 números"
-        maxLength={12}
-        required
-        autoFocus
-        value={code}
-        onChange={(event) => setCode(event.target.value)}
-        aria-describedby="problem"
-      />
-      <Problem text={problem} />
-      <button className="button" disabled={busy}>
-        {busy ? "Entrando" : "Entrar"}
-      </button>
-      <div className="account-links">
-        <button
-          type="button"
-          className="text-button"
-          disabled={busy || wait > 0}
-          onClick={() => void send(sentTo)}
-        >
-          {wait > 0 ? `Reenviar em ${wait} s` : "Reenviar código"}
-        </button>
-        <button
-          type="button"
-          className="text-button"
-          onClick={() => {
-            savePendingCode(null);
-            setEmail(sentTo);
-            setSentTo(null);
-            setProblem(null);
-          }}
-        >
-          Usar outro e-mail
-        </button>
-      </div>
-    </form>
-  );
-}
-
-function Problem({ text }: { text: string | null }) {
-  return (
-    <p id="problem" className="problem" role="alert">
-      {text}
-    </p>
   );
 }
 
@@ -195,6 +49,100 @@ const statusText: Record<SyncStatus, string> = {
   failed: "Sem conexão com a conta. Seu progresso está neste aparelho e sobe sozinho depois.",
   expired: "Sua sessão terminou. Saia e entre de novo para voltar a salvar.",
 };
+
+function EditProfile({ userId }: { userId: string }) {
+  const { me, failure } = useMe(userId);
+  if (me) return <ProfileForm key={me.id} me={me} />;
+  return failure ? (
+    <p className="problem">Não foi possível carregar seu perfil. Recarregue a página.</p>
+  ) : (
+    <p className="account-note">Carregando seu perfil</p>
+  );
+}
+
+const TINT_NAMES: Record<Tint, string> = {
+  cobalt: "Azul",
+  tomato: "Vermelho",
+  copper: "Verde",
+  bougainvillea: "Rosa",
+  yolk: "Amarelo",
+  ink: "Marinho",
+};
+
+function ProfileForm({ me }: { me: Me }) {
+  const [name, setName] = useState(me.named ? me.name : "");
+  const [tint, setTint] = useState(me.tint);
+  const [visible, setVisible] = useState(me.visible);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    const typed = name.trim();
+    const failure = await saveProfile({ tint, visible, ...(typed && { name: typed }) });
+    setBusy(false);
+    setNote(
+      failure === null
+        ? { text: "Perfil salvo.", bad: false }
+        : failure === "bad_name"
+          ? { text: "Use um nome com letras, de até 30 caracteres e sem @.", bad: true }
+          : { text: "Não foi possível salvar. Confira a conexão e tente de novo.", bad: true },
+    );
+  }
+
+  return (
+    <form className="account-form" onSubmit={save}>
+      <h1>Seu perfil</h1>
+      <label htmlFor="profile-name">Nome</label>
+      <input
+        id="profile-name"
+        className="field"
+        maxLength={NAME_MAX}
+        autoComplete="given-name"
+        placeholder={me.name}
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+      />
+      <fieldset className="tints">
+        <legend>Cor</legend>
+        {TINTS.map((option) => (
+          <label key={option}>
+            <input
+              type="radio"
+              name="tint"
+              value={option}
+              checked={tint === option}
+              onChange={() => setTint(option)}
+            />
+            <Avatar tint={option} size={52} />
+            <span className="sr-only">{TINT_NAMES[option]}</span>
+          </label>
+        ))}
+      </fieldset>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={visible}
+          onChange={(event) => setVisible(event.target.checked)}
+        />
+        <span>
+          Aparecer para as outras contas
+          <small>Elas veem seu nome, nível, XP e conquistas. Seu e-mail nunca aparece.</small>
+        </span>
+      </label>
+      {note && (
+        <p className={note.bad ? "problem" : undefined} role="status">
+          {note.text}
+        </p>
+      )}
+      <button className="button" disabled={busy}>
+        {busy ? "Salvando" : "Salvar perfil"}
+      </button>
+    </form>
+  );
+}
 
 function Account({ userId, email }: { userId: string; email: string }) {
   const status = useSyncStatus();
@@ -219,7 +167,7 @@ function Account({ userId, email }: { userId: string; email: string }) {
 
   return (
     <div className="account-form">
-      <h1>Sua conta</h1>
+      <h2>Sua conta</h2>
       <p>
         Você entrou como <b>{email}</b>
         {progress && ` e tem ${totalXp(progress)} XP`}.

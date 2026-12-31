@@ -1,4 +1,6 @@
 export const MAX_HEARTS = 5;
+/** Fase inicial: errar não custa vida e nada trava. Volte para false para religar as vidas. */
+export const INFINITE_HEARTS = true;
 export const HEART_MS = 30 * 60 * 1000;
 export const DAILY_GOAL = 30;
 export const LESSON_XP = 10;

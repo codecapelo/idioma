@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { TopicScreen } from "@/components/grammar-screen";
 import { activeCourse, findTopic } from "@/courses";
 import { accountsEnabled } from "@/lib/server/auth";
+import { Gate } from "@/components/gate";
 
 export const dynamicParams = false;
 
@@ -19,6 +20,11 @@ export async function generateMetadata({
 
 export default async function Page({ params }: PageProps<"/gramatica/[id]">) {
   const { id } = await params;
-  if (!findTopic(activeCourse, id)) notFound();
-  return <TopicScreen topicId={id} accounts={accountsEnabled} />;
+  const topic = findTopic(activeCourse, id);
+  if (!topic) notFound();
+  return (
+    <Gate accounts={accountsEnabled} place="grammar" what={`“${topic.title}”`}>
+      <TopicScreen topicId={id} accounts={accountsEnabled} />
+    </Gate>
+  );
 }

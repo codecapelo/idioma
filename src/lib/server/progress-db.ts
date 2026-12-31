@@ -1,5 +1,6 @@
 import "server-only";
 import { neon } from "@neondatabase/serverless";
+import { saveSummary } from "./people-db";
 import { mergeProgress, newProgress, readProgress, type Progress } from "../progress";
 
 const ATTEMPTS = 6;
@@ -37,7 +38,13 @@ export async function syncProgress(
           values (${userId}, ${courseId}, ${data}::jsonb)
           on conflict do nothing
           returning version`;
-    if (written.length > 0) return merged;
+    if (written.length > 0) {
+      // O resumo do perfil é refeito na próxima gravação; o progresso já está salvo.
+      await saveSummary(userId, merged).catch((cause) =>
+        console.error("Falha ao resumir o perfil", cause),
+      );
+      return merged;
+    }
     await new Promise((resolve) => setTimeout(resolve, Math.random() * 60 * (attempt + 1)));
   }
   throw new Error("Muitas gravações ao mesmo tempo para a mesma conta");

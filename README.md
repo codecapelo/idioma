@@ -17,7 +17,7 @@ Sem configurar nada, o app funciona inteiro e guarda o progresso no navegador. C
 variáveis de `.env.example`, aparece o login por código enviado ao e-mail (Neon Auth), e o
 progresso passa a acompanhar a conta.
 
-1. Crie um projeto no Neon, ligue o Neon Auth e aplique `db/001_progress.sql`.
+1. Crie um projeto no Neon, ligue o Neon Auth e aplique os arquivos de `db/` em ordem.
 2. No Neon Auth, mantenha e-mail e senha habilitado com verificação obrigatória. O app não
    oferece senha, mas desligar essa opção desliga também o login por código.
 3. Preencha `.env.local` com as três variáveis.
@@ -26,12 +26,15 @@ progresso passa a acompanhar a conta.
 O remetente padrão do Neon é compartilhado e tem limite de envios. Para abrir ao público,
 configure um SMTP próprio.
 
+Sem conta, só a seção 1 fica aberta (`isFree`, em `src/courses/index.ts`); o resto mostra o convite
+para entrar (`src/components/gate.tsx`). É um convite, não um cofre: o conteúdo vai no código do site.
+
 Dois aparelhos podem jogar ao mesmo tempo ou sem internet: `mergeProgress` junta os dois
 sem perder nem dobrar XP, e o servidor nunca sobrescreve sem fundir antes.
 
 ## Onde fica cada coisa
 
-- `src/courses/es/`: o curso de espanhol. Oito seções em ordem de dificuldade, as áreas (medicina e
+- `src/courses/es/`: o curso de espanhol. Doze seções, duas por nível do A1 ao C2, as áreas (medicina e
   mercado financeiro) e os assuntos de gramática e escrita. As funções curtas usadas para escrever
   as lições estão em `src/courses/write.ts`.
 - `src/lib/exercises.ts`: transforma cada lição em exercícios e corrige as respostas.
@@ -45,6 +48,19 @@ sem perder nem dobrar XP, e o servidor nunca sobrescreve sem fundir antes.
 - `src/app/api/fala/route.ts`: transcreve a gravação, com limite por pessoa e por dia.
 - `src/components/guide-screen.tsx`: o guia de cada unidade, montado com o conteúdo das lições.
 - `src/components/mascot.tsx`: a capivara, suas expressões e a cena de cada unidade.
+
+## Perfil e outras contas
+
+`/perfil` mostra o nível, as estatísticas e as conquistas, calculados do progresso em
+`src/lib/profile.ts`. A cada gravação o servidor refaz um resumo em `profiles` e o XP da semana em
+`weekly_xp` (`db/003_profiles.sql`); é só isso que as outras contas veem, e só quem tem conta. O e-mail
+não sai do servidor, quem não escolhe nome aparece como "Capivara 1234", e dá para se esconder em
+Conta. Seguir é um pedido: vale depois que a outra pessoa aceita.
+
+A divisão sai do histórico: 100 XP numa semana sobem uma, uma semana em branco desce uma. O XP vem
+do aparelho, então o ranking serve para brincar, não para valer prêmio.
+
+As vidas estão infinitas nesta fase (`INFINITE_HEARTS`, em `src/lib/progress.ts`).
 
 ## Treino de fala
 
@@ -66,7 +82,8 @@ O app ainda usa só o primeiro curso da lista: falta a tela de escolha de idioma
 
 Depois de mudar o curso, rode `npm run audio`: ele grava na voz da Sarah (ElevenLabs, pela
 OpenRouter) o que ainda não tem arquivo em `public/audio`, e outro modelo transcreve cada
-gravação para conferir. Precisa de `OPENROUTER_API_KEY` no `.env.local` e do ffmpeg. O site usa
+gravação para conferir. `BUDGET=1` para quando a voz custou perto de
+US$ 1; o que ficar sem arquivo sai com a voz do aparelho. Precisa de `OPENROUTER_API_KEY` no `.env.local` e do ffmpeg. O site usa
 só os arquivos prontos; a chave nunca vai para ele.
 
 `npm test` avisa se faltar algum áudio e confere o conteúdo: lacuna que não existe na frase, opção "errada" que também

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createAuthClient } from "@neon/auth/next";
+import { useOwner } from "./store";
 
 export const authClient = createAuthClient();
 
@@ -15,4 +16,15 @@ export function useAccount() {
   const [settled, setSettled] = useState(false);
   if (!isPending && !settled) setSettled(true);
   return { user: data?.user ?? null, pending: isPending && !settled };
+}
+
+/**
+ * Se dá para abrir o que pede conta. O aparelho que já é de uma conta não espera o servidor
+ * responder, e continua funcionando sem conexão.
+ */
+export function useAccess(accounts: boolean): "open" | "closed" | "waiting" {
+  const { user, pending } = useAccount();
+  const owner = useOwner();
+  if (!accounts || user || owner) return "open";
+  return pending || owner === undefined ? "waiting" : "closed";
 }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { activeCourse, findLesson, type LessonRef } from "@/courses";
 import { buildLesson } from "@/lib/exercises";
-import { finishLesson, hearts, lessonXp, streak } from "@/lib/progress";
+import { finishLesson, hearts, INFINITE_HEARTS, lessonXp, streak } from "@/lib/progress";
 import { useAccount } from "@/lib/auth-client";
 import { updateProgress, useProgress } from "@/lib/store";
 import { plural } from "./home";
@@ -46,7 +46,7 @@ function Lesson({ lessonRef, speech }: { lessonRef: LessonRef; speech: boolean }
     return (
       <Player
         exercises={exercises}
-        usesHearts
+        usesHearts={!INFINITE_HEARTS}
         exitHref={`/secao/${section.id}`}
         onOutOfHearts={() => setPhase({ name: "broke" })}
         onFinish={(mistakes) => {
@@ -62,7 +62,7 @@ function Lesson({ lessonRef, speech }: { lessonRef: LessonRef; speech: boolean }
     <LessonTip
       lessonRef={lessonRef}
       onStart={() => {
-        const alive = progress !== null && hearts(progress, Date.now()) > 0;
+        const alive = INFINITE_HEARTS || (progress !== null && hearts(progress, Date.now()) > 0);
         setPhase({ name: alive ? "play" : "broke" });
       }}
     />

@@ -114,6 +114,15 @@ export function resetProgress() {
   write({ owner: null, progress: newProgress(newDevice()) });
 }
 
+/** A conta dona do progresso deste aparelho. undefined no servidor, null sem conta. */
+export function useOwner(): string | null | undefined {
+  return useSyncExternalStore(
+    subscribe,
+    () => read().owner,
+    () => undefined,
+  );
+}
+
 /** null durante a renderização no servidor, antes de ler o navegador. */
 export function useProgress(): Progress | null {
   return useSyncExternalStore(subscribe, getProgress, () => null);

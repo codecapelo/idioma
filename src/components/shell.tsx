@@ -2,13 +2,19 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { useAccount } from "@/lib/auth-client";
+import { activeCourse } from "@/courses";
+import { useAccess, useAccount } from "@/lib/auth-client";
+import { useMe } from "@/lib/people-client";
 import { dueCount } from "@/lib/progress";
 import { useProgress } from "@/lib/store";
 import { useNow } from "@/lib/use-now";
 import { AreasIcon, BookIcon, HomeIcon, PersonIcon, PracticeIcon } from "./icons";
 
-export type Place = "learn" | "areas" | "grammar" | "practice" | "account";
+export type Place = "learn" | "areas" | "grammar" | "practice" | "profile";
+
+/** Onde ficam as lições: sem conta, só a seção de experimentar. */
+export const useLessonsHref = (accounts: boolean) =>
+  useAccess(accounts) === "closed" ? `/secao/${activeCourse.sections[0].id}` : "/";
 
 /** Navegação ao lado no computador e embaixo no celular. */
 export function Shell({
@@ -22,6 +28,9 @@ export function Shell({
 }) {
   const progress = useProgress();
   const now = useNow();
+  const lessonsHref = useLessonsHref(accounts);
+  const { user } = useAccount();
+  const requests = useMe(accounts ? (user?.id ?? null) : null).me?.requests.length ?? 0;
   const due = progress ? dueCount(progress, now) : 0;
   return (
     <div className="shell">
@@ -30,7 +39,7 @@ export function Shell({
           Dale
         </Link>
         <ul>
-          <NavItem href="/" current={place === "learn"} icon={<HomeIcon size={28} />}>
+          <NavItem href={lessonsHref} current={place === "learn"} icon={<HomeIcon size={28} />}>
             Aprender
           </NavItem>
           <NavItem href="/areas" current={place === "areas"} icon={<AreasIcon size={28} />}>
@@ -56,7 +65,25 @@ export function Shell({
           >
             Praticar
           </NavItem>
-          {accounts && <AccountItem current={place === "account"} />}
+          <NavItem
+            href="/perfil"
+            current={place === "profile"}
+            icon={
+              <>
+                <PersonIcon size={28} />
+                {requests > 0 && (
+                  <span className="badge">
+                    {requests}
+                    <span className="sr-only">
+                      {requests === 1 ? " pedido para seguir" : " pedidos para seguir"}
+                    </span>
+                  </span>
+                )}
+              </>
+            }
+          >
+            Perfil
+          </NavItem>
         </ul>
       </nav>
       {children}
@@ -82,14 +109,5 @@ function NavItem({
         {children}
       </Link>
     </li>
-  );
-}
-
-function AccountItem({ current }: { current: boolean }) {
-  const { user, pending } = useAccount();
-  return (
-    <NavItem href="/conta" current={current} icon={<PersonIcon size={28} />}>
-      {user || pending ? "Conta" : "Entrar"}
-    </NavItem>
   );
 }

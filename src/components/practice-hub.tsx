@@ -3,18 +3,19 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useAccount } from "@/lib/auth-client";
-import { dueCount, PRACTICE_XP } from "@/lib/progress";
+import { dueCount, INFINITE_HEARTS, PRACTICE_XP } from "@/lib/progress";
 import { useProgress } from "@/lib/store";
 import { useNow } from "@/lib/use-now";
 import { plural } from "./home";
 import { CardsIcon, HeadphonesIcon, MicIcon, PenIcon } from "./icons";
 import { Mascot } from "./mascot";
-import { Shell } from "./shell";
+import { Shell, useLessonsHref } from "./shell";
 
 export function PracticeHub({ accounts, speech }: { accounts: boolean; speech: boolean }) {
   const progress = useProgress();
   const now = useNow();
   const { user, pending } = useAccount();
+  const lessonsHref = useLessonsHref(accounts);
   const due = progress ? dueCount(progress, now) : 0;
   const started = progress !== null && Object.keys(progress.items).length > 0;
   return (
@@ -28,7 +29,9 @@ export function PracticeHub({ accounts, speech }: { accounts: boolean; speech: b
               {due > 0
                 ? `${plural(due, "item está", "itens estão")} na hora de rever.`
                 : started
-                  ? "Tudo em dia. Rever mesmo assim devolve uma vida."
+                  ? INFINITE_HEARTS
+                    ? "Tudo em dia. Rever mesmo assim ajuda a fixar."
+                    : "Tudo em dia. Rever mesmo assim devolve uma vida."
                   : "Faça uma lição e o que você aprender aparece aqui."}
             </p>
             {started ? (
@@ -36,7 +39,7 @@ export function PracticeHub({ accounts, speech }: { accounts: boolean; speech: b
                 Revisar e ganhar {PRACTICE_XP} XP
               </Link>
             ) : (
-              <Link className="button button-white" href="/">
+              <Link className="button button-white" href={lessonsHref}>
                 Ver as lições
               </Link>
             )}

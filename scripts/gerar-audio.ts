@@ -5,6 +5,9 @@
  *     npm run audio -- el-huevo   grava de novo só estes
  *     npm run audio -- --soltas   grava de novo todas as palavras soltas
  *
+ * BUDGET=1 para quando a voz já custou perto de US$ 1. As frases vão primeiro, na ordem do curso;
+ * o que ficar sem arquivo sai com a voz do aparelho até a próxima vez.
+ *
  * Precisa de OPENROUTER_API_KEY no .env.local e do ffmpeg. Cada gravação é transcrita por outro
  * modelo; se o que se ouve não bate com o texto, tenta de novo e, no fim, lista o que restou.
  */
@@ -27,6 +30,12 @@ const TRIES = 3;
 /** Com pouco saldo, a OpenRouter recusa pedidos simultâneos: aí vale AT_ONCE=1. */
 const AT_ONCE = Number(process.env.AT_ONCE ?? 4);
 const BATCH = 8;
+/** A mesma voz do eleven-v4, pela metade do preço. */
+const VOICE = { model: "elevenlabs/eleven-v4-turbo", voice: "sarah" };
+const PRICE = 0.04 / 1000;
+const BUDGET = Number(process.env.BUDGET ?? Infinity);
+let spent = 0;
+const broke = () => spent >= BUDGET;
 const key = process.env.OPENROUTER_API_KEY;
 if (!key) throw new Error("Falta OPENROUTER_API_KEY no .env.local");
 
@@ -59,9 +68,9 @@ const isLoose = (text: string) => !/\s/.test(text);
 type Speech = { audio: string; words: { start: number; end: number }[] };
 
 async function synthesize(input: string) {
+  spent += input.length * PRICE;
   const response = await call("speech", {
-    model: "elevenlabs/eleven-v4",
-    voice: "sarah",
+    ...VOICE,
     input,
     response_format: "mp3",
     timestamp_granularities: ["word"],
@@ -122,6 +131,32 @@ async function recordTogether(batch: string[]): Promise<Map<string, string>> {
   return good;
 }
 
+/**
+ * Várias frases numa gravação só, separadas depois pelos tempos das palavras: são menos pedidos, e
+ * com pouco saldo só cabe um de cada vez. As que a transcrição não confirma ficam para uma a uma.
+ */
+async function recordPhrases(batch: string[]): Promise<Map<string, string>> {
+  const good = new Map<string, string>();
+  const lines = batch.map((text) => (/[?!.]$/.test(text) ? text : `${text}.`));
+  const { file, words } = await synthesize(lines.join(" "));
+  const sizes = lines.map((line) => line.split(/\s+/).length);
+  if (words.length !== sizes.reduce((sum, size) => sum + size, 0)) return good;
+  const allRight = sound(await hear(file)) === sound(batch.join(""));
+  let at = 0;
+  for (const [i, text] of batch.entries()) {
+    const first = words[at];
+    const last = words[at + sizes[i] - 1];
+    const before = words[at - 1]?.end ?? 0;
+    const after = words[at + sizes[i]]?.start;
+    at += sizes[i];
+    if ((i > 0 && first.start - before < 0.12) || (after && after - last.end < 0.12)) continue;
+    const from = Math.max(before && before + 0.03, first.start - 0.1);
+    const clip = cut(file, from, after ? Math.min(after - 0.03, last.end + 0.25) : undefined);
+    if (allRight || sound(await hear(clip)) === sound(text)) good.set(text, clip);
+  }
+  return good;
+}
+
 /** Reduz ao som: h mudo, b e v iguais, c, z e s iguais, ll e y iguais. */
 const sound = (text: string) =>
   text
@@ -166,10 +201,12 @@ const doubts: string[] = [];
 let done = 0;
 
 async function worker() {
-  for (let text = queue.shift(); text !== undefined; text = queue.shift()) {
+  while (!broke()) {
+    const text = queue.shift();
+    if (text === undefined) return;
     let heard = "";
     let file = "";
-    for (let attempt = 0; attempt < TRIES; attempt++) {
+    for (let attempt = 0; attempt < TRIES && (attempt === 0 || !broke()); attempt++) {
       const { clean, whole } = await record(text);
       file = clean;
       // Curta demais, a palavra sozinha confunde o transcritor; com a abertura, não.
@@ -187,23 +224,38 @@ mkdirSync(join("public", "audio", activeCourse.id), { recursive: true });
 const max = Number(process.env.MAX ?? Infinity);
 queue.splice(max);
 console.log(`A gravar: ${queue.length}`);
-const loose = queue.filter(isLoose);
-if (loose.length >= BATCH) {
-  const batches = Array.from({ length: Math.ceil(loose.length / BATCH) }, (_, i) =>
-    loose.slice(i * BATCH, (i + 1) * BATCH),
+
+async function inBatches(texts: string[], record: typeof recordTogether) {
+  const batches = Array.from({ length: Math.ceil(texts.length / BATCH) }, (_, i) =>
+    texts.slice(i * BATCH, (i + 1) * BATCH),
   );
-  const together = async () => {
-    for (let batch = batches.shift(); batch; batch = batches.shift()) {
-      for (const [text, file] of await recordTogether(batch)) {
+  const next = async () => {
+    while (!broke()) {
+      const batch = batches.shift();
+      if (!batch) return;
+      for (const [text, file] of await record(batch)) {
         renameSync(file, fileOf(text));
         queue.splice(queue.indexOf(text), 1);
         done++;
       }
+      console.log(`${done} gravados, US$ ${spent.toFixed(2)}`);
     }
   };
-  await Promise.all(Array.from({ length: AT_ONCE }, together));
+  await Promise.all(Array.from({ length: AT_ONCE }, next));
+}
+
+// As frases valem mais que as palavras soltas quando o dinheiro é contado.
+const loose = queue.filter(isLoose);
+const phrases = queue.filter((text) => !isLoose(text));
+if (queue.length >= BATCH) {
+  queue.splice(0, queue.length, ...phrases);
+  await inBatches(phrases, recordPhrases);
+  await Promise.all(Array.from({ length: AT_ONCE }, worker));
+  queue.push(...loose);
+  await inBatches(loose, recordTogether);
   console.log(`Em lote: ${done}. Uma a uma: ${queue.length}`);
 }
 await Promise.all(Array.from({ length: AT_ONCE }, worker));
+console.log(`Custo estimado da voz: US$ ${spent.toFixed(2)}. Ainda sem áudio: ${queue.length}.`);
 console.log(`Prontos: ${done}. A transcrição não confirmou ${doubts.length}:`);
 doubts.forEach((line) => console.log(`  ${line}`));

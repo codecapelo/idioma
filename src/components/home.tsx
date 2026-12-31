@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { activeCourse, findSection, isArea, lessonIds, type UnitRef } from "@/courses";
 import type { Lesson, Section } from "@/courses/types";
-import { useAccount } from "@/lib/auth-client";
+import { useAccess, useAccount } from "@/lib/auth-client";
 import {
   currentLessonId,
   DAILY_GOAL,
   dueCount,
   hearts,
+  INFINITE_HEARTS,
   LESSON_XP,
   MAX_HEARTS,
   nextHeartIn,
@@ -20,7 +21,17 @@ import {
 } from "@/lib/progress";
 import { useProgress } from "@/lib/store";
 import { useNow } from "@/lib/use-now";
-import { ArrowIcon, BoltIcon, CheckIcon, FlameIcon, GuideIcon, HeartIcon, StarIcon } from "./icons";
+import {
+  ArrowIcon,
+  BoltIcon,
+  CheckIcon,
+  FlameIcon,
+  GuideIcon,
+  HeartIcon,
+  InfinityIcon,
+  StarIcon,
+} from "./icons";
+import { Landing } from "./landing";
 import { MascotScene } from "./mascot";
 import { Shell } from "./shell";
 import { Tile } from "./tile";
@@ -36,6 +47,10 @@ export function Home({ accounts, sectionId }: { accounts: boolean; sectionId?: s
   const now = useNow();
   const asked = sectionId ? findSection(activeCourse, sectionId) : undefined;
   const area = asked !== undefined && isArea(activeCourse, asked);
+  const access = useAccess(accounts);
+  // Sem conta, o endereço principal é o convite para entrar; a seção 1 tem o seu próprio.
+  if (!asked && access === "closed") return <Landing />;
+  if (!asked && access === "waiting") return <div className="loading" aria-busy="true" />;
   return (
     <Shell place={area ? "areas" : "learn"} accounts={accounts}>
       {progress ? (
@@ -137,10 +152,19 @@ function Stats({ progress, now }: { progress: Progress; now: number }) {
         {totalXp(progress)}
         <span className="sr-only"> XP no total</span>
       </li>
-      <li data-tint="heart" data-off={lives === 0}>
+      <li data-tint="heart" data-off={!INFINITE_HEARTS && lives === 0}>
         <HeartIcon size={26} />
-        {lives}
-        <span className="sr-only"> de {MAX_HEARTS} vidas</span>
+        {INFINITE_HEARTS ? (
+          <>
+            <InfinityIcon size={30} />
+            <span className="sr-only">Vidas infinitas</span>
+          </>
+        ) : (
+          <>
+            {lives}
+            <span className="sr-only"> de {MAX_HEARTS} vidas</span>
+          </>
+        )}
       </li>
     </ul>
   );
@@ -161,7 +185,7 @@ function Goal({ progress, now }: { progress: Progress; now: number }) {
           {today} de {DAILY_GOAL}
         </span>
       </div>
-      {wait !== null && <p>Próxima vida em {Math.ceil(wait / 60000)} min</p>}
+      {!INFINITE_HEARTS && wait !== null && <p>Próxima vida em {Math.ceil(wait / 60000)} min</p>}
     </section>
   );
 }
@@ -200,7 +224,9 @@ function Review({ progress, now }: { progress: Progress; now: number }) {
       <p>
         {due > 0
           ? `${plural(due, "item está", "itens estão")} na hora de rever.`
-          : "Tudo em dia. Praticar de novo devolve uma vida."}
+          : INFINITE_HEARTS
+            ? "Tudo em dia. Praticar de novo ajuda a fixar."
+            : "Tudo em dia. Praticar de novo devolve uma vida."}
       </p>
       <Link className="button button-white" href="/praticar/revisao">
         {due > 0 ? "Revisar" : "Praticar"}

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Home } from "@/components/home";
-import { activeCourse, allSections, findSection } from "@/courses";
+import { activeCourse, allSections, findSection, isArea, isFree } from "@/courses";
 import { accountsEnabled } from "@/lib/server/auth";
+import { Gate } from "@/components/gate";
 
 export const dynamicParams = false;
 
@@ -17,7 +18,18 @@ export async function generateMetadata({ params }: PageProps<"/secao/[id]">): Pr
 
 export default async function Page({ params }: PageProps<"/secao/[id]">) {
   const { id } = await params;
-  if (!findSection(activeCourse, id)) notFound();
+  const section = findSection(activeCourse, id);
+  if (!section) notFound();
   // A chave recomeça a tela ao trocar de seção, para ela rolar até a lição certa.
-  return <Home key={id} accounts={accountsEnabled} sectionId={id} />;
+  const screen = <Home key={id} accounts={accountsEnabled} sectionId={id} />;
+  if (isFree(activeCourse, section)) return screen;
+  return (
+    <Gate
+      accounts={accountsEnabled}
+      place={isArea(activeCourse, section) ? "areas" : "learn"}
+      what={`“${section.title}”`}
+    >
+      {screen}
+    </Gate>
+  );
 }

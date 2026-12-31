@@ -16,6 +16,9 @@ export type UnitRef = {
 
 export const allSections = (course: Course) => [...course.sections, ...course.areas];
 
+/** Dá para experimentar sem conta: só a primeira seção. */
+export const isFree = (course: Course, section: Section) => section === course.sections[0];
+
 export const isArea = (course: Course, section: Section) => course.areas.includes(section);
 
 export function listUnits(course: Course): UnitRef[] {

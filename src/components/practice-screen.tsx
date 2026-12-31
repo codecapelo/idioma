@@ -8,6 +8,7 @@ import { buildPractice, buildSkill, type Exercise, type Skill } from "@/lib/exer
 import {
   finishPractice,
   hearts,
+  INFINITE_HEARTS,
   MAX_HEARTS,
   PRACTICE_XP,
   practiceItems,
@@ -74,8 +75,8 @@ function Practice({ initial, mode }: { initial: Progress; mode: Mode }) {
         <Mascot size={150} />
         <h1>Ainda não há o que praticar</h1>
         <p>A revisão usa palavras e frases que você já viu. Comece pela primeira lição.</p>
-        <Link className="button" href="/">
-          Ver as lições
+        <Link className="button" href="/praticar">
+          Voltar
         </Link>
       </main>
     );
@@ -86,19 +87,22 @@ function Practice({ initial, mode }: { initial: Progress; mode: Mode }) {
       <div className="stage">
         <main className="stage-main result">
           <Mascot mood="cheer" size={170} />
-          <div className="lives" aria-hidden="true">
-            {Array.from({ length: MAX_HEARTS }, (_, i) => (
-              <span key={i} data-full={i < result.lives}>
-                <HeartIcon size={40} />
-              </span>
-            ))}
-          </div>
+          {!INFINITE_HEARTS && (
+            <div className="lives" aria-hidden="true">
+              {Array.from({ length: MAX_HEARTS }, (_, i) => (
+                <span key={i} data-full={i < result.lives}>
+                  <HeartIcon size={40} />
+                </span>
+              ))}
+            </div>
+          )}
           <h1>{TITLES[mode]}</h1>
           <p>
             {result.mistakes === 0
               ? "Nenhum erro."
               : `${plural(result.mistakes, "erro", "erros")}. Esses itens voltam logo.`}{" "}
-            Você tem {plural(result.lives, "vida", "vidas")} e ganhou {PRACTICE_XP} XP.
+            Você {!INFINITE_HEARTS && `tem ${plural(result.lives, "vida", "vidas")} e `}ganhou{" "}
+            {PRACTICE_XP} XP.
           </p>
         </main>
         <footer className="stage-foot">

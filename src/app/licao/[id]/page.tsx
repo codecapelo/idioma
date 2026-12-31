@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LessonScreen } from "@/components/lesson-screen";
-import { activeCourse, findLesson, listLessons } from "@/courses";
+import { activeCourse, findLesson, isArea, isFree, listLessons } from "@/courses";
+import { accountsEnabled } from "@/lib/server/auth";
 import { speechEnabled } from "@/lib/server/speech";
+import { Gate } from "@/components/gate";
 
 export const dynamicParams = false;
 
@@ -17,6 +19,17 @@ export async function generateMetadata({ params }: PageProps<"/licao/[id]">): Pr
 
 export default async function Page({ params }: PageProps<"/licao/[id]">) {
   const { id } = await params;
-  if (!findLesson(activeCourse, id)) notFound();
-  return <LessonScreen lessonId={id} speech={speechEnabled} />;
+  const ref = findLesson(activeCourse, id);
+  if (!ref) notFound();
+  const screen = <LessonScreen lessonId={id} speech={speechEnabled} />;
+  if (isFree(activeCourse, ref.section)) return screen;
+  return (
+    <Gate
+      accounts={accountsEnabled}
+      place={isArea(activeCourse, ref.section) ? "areas" : "learn"}
+      what={`a lição “${ref.lesson.title}”`}
+    >
+      {screen}
+    </Gate>
+  );
 }
