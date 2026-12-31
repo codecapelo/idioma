@@ -1,0 +1,390 @@
+"use client";
+
+import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { activeCourse } from "@/courses";
+import type { Exercise } from "@/lib/exercises";
+import { speak, useHasVoice } from "@/lib/speech";
+import type { Verdict } from "@/lib/text";
+import { SpeakerIcon } from "./icons";
+
+type Of<K extends Exercise["kind"]> = Extract<Exercise, { kind: K }>;
+
+const target = activeCourse.id;
+const targetName = activeCourse.name.toLowerCase();
+
+/** Clique de mouse não rouba o foco, para o Enter continuar verificando. */
+const keepFocus = (event: MouseEvent) => event.preventDefault();
+
+function Options({
+  options,
+  answer,
+  value,
+  verdict,
+  lang,
+  onChange,
+}: {
+  options: string[];
+  answer: string;
+  value: string;
+  verdict: Verdict | null;
+  lang: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="options" role="group" aria-label="Opções">
+      {options.map((option, i) => (
+        <button
+          key={option}
+          type="button"
+          className="option"
+          lang={lang}
+          aria-pressed={value === option}
+          disabled={verdict !== null}
+          data-result={
+            verdict === null
+              ? undefined
+              : option === answer
+                ? "right"
+                : option === value
+                  ? "wrong"
+                  : undefined
+          }
+          onClick={() => {
+            onChange(option);
+            if (lang === target) speak(option);
+          }}
+        >
+          <kbd aria-hidden="true">{i + 1}</kbd>
+          {option}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Choice({
+  exercise,
+  value,
+  verdict,
+  onChange,
+}: {
+  exercise: Of<"choice">;
+  value: string;
+  verdict: Verdict | null;
+  onChange: (value: string) => void;
+}) {
+  const hasVoice = useHasVoice();
+  const fromPt = exercise.from === "pt";
+  const shown = fromPt ? exercise.word.pt : exercise.word.target;
+
+  useEffect(() => {
+    if (!fromPt) speak(exercise.word.target);
+  }, [exercise, fromPt]);
+
+  return (
+    <>
+      <h1 className="ask">{fromPt ? `Como se diz em ${targetName}?` : "O que quer dizer?"}</h1>
+      <p className="prompt" lang={fromPt ? undefined : target}>
+        {shown}
+        {!fromPt && hasVoice && <SpeakButton text={shown} />}
+      </p>
+      <Options
+        options={exercise.options}
+        answer={exercise.answer}
+        value={value}
+        verdict={verdict}
+        lang={fromPt ? target : "pt-BR"}
+        onChange={onChange}
+      />
+    </>
+  );
+}
+
+function SpeakButton({ text }: { text: string }) {
+  return (
+    <button
+      type="button"
+      className="icon-button"
+      data-own-enter
+      aria-label="Ouvir de novo"
+      onMouseDown={keepFocus}
+      onClick={() => speak(text)}
+    >
+      <SpeakerIcon />
+    </button>
+  );
+}
+
+export function Gap({
+  exercise,
+  value,
+  verdict,
+  onChange,
+}: {
+  exercise: Of<"gap">;
+  value: string;
+  verdict: Verdict | null;
+  onChange: (value: string) => void;
+}) {
+  const filled = exercise.capitalized ? value.charAt(0).toUpperCase() + value.slice(1) : value;
+  return (
+    <>
+      <h1 className="ask">Complete a frase</h1>
+      <p className="prompt" lang={target}>
+        {exercise.before}
+        <span className="blank" data-filled={value !== ""}>
+          {filled || <span className="sr-only">lacuna</span>}
+        </span>
+        {exercise.after}
+      </p>
+      <p className="translation">{exercise.sentence.pt}</p>
+      <Options
+        options={exercise.options}
+        answer={exercise.sentence.gap}
+        value={value}
+        verdict={verdict}
+        lang={target}
+        onChange={onChange}
+      />
+    </>
+  );
+}
+
+export function Match({
+  exercise,
+  onDone,
+}: {
+  exercise: Of<"match">;
+  onDone: (missed: Set<string>) => void;
+}) {
+  type Pick = { side: "pt" | "target"; index: number };
+  const [picked, setPicked] = useState<Pick | null>(null);
+  const [matched, setMatched] = useState<number[]>([]);
+  const [wrong, setWrong] = useState<[Pick, Pick] | null>(null);
+  const [missed, setMissed] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!wrong) return;
+    const timer = setTimeout(() => setWrong(null), 600);
+    return () => clearTimeout(timer);
+  }, [wrong]);
+
+  function pick(next: Pick) {
+    if (next.side === "target") speak(exercise.pairs[next.index].word.target);
+    setWrong(null);
+    if (!picked || picked.side === next.side) {
+      setPicked(picked?.side === next.side && picked.index === next.index ? null : next);
+      return;
+    }
+    setPicked(null);
+    if (picked.index !== next.index) {
+      setWrong([picked, next]);
+      setMissed(
+        new Set([
+          ...missed,
+          exercise.pairs[picked.index].itemId,
+          exercise.pairs[next.index].itemId,
+        ]),
+      );
+      return;
+    }
+    const all = [...matched, next.index];
+    setMatched(all);
+    if (all.length === exercise.pairs.length) onDone(missed);
+  }
+
+  const column = (side: Pick["side"], order: number[]) => (
+    <div className="match-column">
+      {order.map((index) => {
+        const isWrong = wrong?.some((w) => w.side === side && w.index === index);
+        return (
+          <button
+            key={index}
+            type="button"
+            className="option"
+            lang={side === "target" ? target : "pt-BR"}
+            disabled={matched.includes(index)}
+            aria-pressed={picked?.side === side && picked.index === index}
+            data-result={matched.includes(index) ? "right" : isWrong ? "wrong" : undefined}
+            onMouseDown={keepFocus}
+            onClick={() => pick({ side, index })}
+          >
+            {exercise.pairs[index].word[side]}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  return (
+    <>
+      <h1 className="ask">Forme os pares</h1>
+      <div className="match" data-own-enter>
+        {column("pt", exercise.left)}
+        {column("target", exercise.right)}
+      </div>
+    </>
+  );
+}
+
+export function Tiles({
+  exercise,
+  locked,
+  onChange,
+  onSkipListening,
+}: {
+  exercise: Of<"build" | "listen">;
+  locked: boolean;
+  onChange: (value: string) => void;
+  onSkipListening: () => void;
+}) {
+  const hasVoice = useHasVoice();
+  const [chosen, setChosen] = useState<number[]>([]);
+  const listening = exercise.kind === "listen";
+  const { target: sentence, pt } = exercise.sentence;
+
+  useEffect(() => {
+    if (listening && hasVoice) speak(sentence);
+  }, [listening, hasVoice, sentence]);
+
+  function update(next: number[]) {
+    setChosen(next);
+    onChange(next.map((i) => exercise.tiles[i]).join(" "));
+  }
+
+  return (
+    <>
+      <h1 className="ask">
+        {listening ? "Monte a frase que você ouvir" : `Monte a frase em ${targetName}`}
+      </h1>
+      {!listening && <p className="prompt">{pt}</p>}
+      {listening && hasVoice && (
+        <div className="listen" data-own-enter>
+          <button
+            type="button"
+            className="listen-main"
+            aria-label="Ouvir de novo"
+            onMouseDown={keepFocus}
+            onClick={() => speak(sentence)}
+          >
+            <SpeakerIcon size={40} />
+          </button>
+          <button
+            type="button"
+            className="button button-quiet"
+            onMouseDown={keepFocus}
+            onClick={() => speak(sentence, 0.6)}
+          >
+            Ouvir devagar
+          </button>
+        </div>
+      )}
+      {listening && !hasVoice && (
+        <p className="translation">
+          Este aparelho não tem uma voz em {targetName} instalada. Você pode pular os exercícios de
+          escuta.
+        </p>
+      )}
+
+      <div className="bank" data-own-enter lang={target}>
+        <div className="bank-line" role="group" aria-label="Sua frase">
+          {chosen.map((i) => (
+            <button
+              key={i}
+              type="button"
+              className="piece"
+              disabled={locked}
+              onMouseDown={keepFocus}
+              onClick={() => update(chosen.filter((c) => c !== i))}
+            >
+              {exercise.tiles[i]}
+            </button>
+          ))}
+        </div>
+        <div className="bank-pool" role="group" aria-label="Palavras disponíveis">
+          {exercise.tiles.map((tile, i) => (
+            <button
+              key={i}
+              type="button"
+              className="piece"
+              disabled={locked || chosen.includes(i)}
+              data-used={chosen.includes(i)}
+              onMouseDown={keepFocus}
+              onClick={() => {
+                if (!listening) speak(tile);
+                update([...chosen, i]);
+              }}
+            >
+              {tile}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {listening && !locked && (
+        <button type="button" className="text-button" data-own-enter onClick={onSkipListening}>
+          Não posso ouvir agora
+        </button>
+      )}
+    </>
+  );
+}
+
+const SPECIAL = ["á", "é", "í", "ó", "ú", "ñ"];
+
+export function TypeAnswer({
+  exercise,
+  value,
+  locked,
+  onChange,
+}: {
+  exercise: Of<"type">;
+  value: string;
+  locked: boolean;
+  onChange: (value: string) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+
+  function insert(char: string) {
+    const field = input.current;
+    if (!field) return;
+    field.setRangeText(char, field.selectionStart ?? 0, field.selectionEnd ?? 0, "end");
+    onChange(field.value);
+  }
+
+  return (
+    <>
+      <h1 className="ask">Escreva em {targetName}</h1>
+      <p className="prompt">{exercise.sentence.pt}</p>
+      <input
+        ref={input}
+        className="field"
+        lang={target}
+        value={value}
+        readOnly={locked}
+        onChange={(event) => onChange(event.target.value)}
+        aria-label={`Sua tradução em ${targetName}`}
+        autoFocus
+        autoComplete="off"
+        autoCapitalize="off"
+        autoCorrect="off"
+        spellCheck={false}
+        enterKeyHint="done"
+      />
+      <div className="accents" data-own-enter>
+        {SPECIAL.map((char) => (
+          <button
+            key={char}
+            type="button"
+            className="piece"
+            disabled={locked}
+            onMouseDown={keepFocus}
+            onClick={() => insert(char)}
+          >
+            {char}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
