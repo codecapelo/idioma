@@ -11,13 +11,34 @@ App de lições curtas de idiomas. O primeiro curso é espanhol para quem fala p
 
 Requer Node 22.18 ou mais novo.
 
+## Contas
+
+Sem configurar nada, o app funciona inteiro e guarda o progresso no navegador. Com as
+variáveis de `.env.example`, aparece o login por código enviado ao e-mail (Neon Auth), e o
+progresso passa a acompanhar a conta.
+
+1. Crie um projeto no Neon, ligue o Neon Auth e aplique `db/001_progress.sql`.
+2. No Neon Auth, mantenha e-mail e senha habilitado com verificação obrigatória. O app não
+   oferece senha, mas desligar essa opção desliga também o login por código.
+3. Preencha `.env.local` com as três variáveis.
+4. Ao publicar, inclua o endereço do site nos domínios confiáveis do Neon Auth.
+
+O remetente padrão do Neon é compartilhado e tem limite de envios. Para abrir ao público,
+configure um SMTP próprio.
+
+Dois aparelhos podem jogar ao mesmo tempo ou sem internet: `mergeProgress` junta os dois
+sem perder nem dobrar XP, e o servidor nunca sobrescreve sem fundir antes.
+
 ## Onde fica cada coisa
 
 - `src/courses/es.ts`: o curso de espanhol. Quatro unidades de quatro lições.
 - `src/lib/exercises.ts`: transforma cada lição em exercícios e corrige as respostas.
 - `src/lib/progress.ts`: XP, vidas, dias seguidos e repetição espaçada. Só funções puras.
-- `src/lib/store.ts`: guarda o progresso no `localStorage` do navegador.
+- `src/lib/store.ts`: guarda o progresso no `localStorage` do navegador e sabe de que conta ele é.
+- `src/lib/sync.ts`: envia e recebe o progresso da conta.
+- `src/app/api/progress/route.ts`: confere a sessão e salva só na linha de quem entrou.
 - `src/components/tile.tsx`: o desenho dos azulejos, um motivo por unidade.
+- `src/components/mascot.tsx`: a capivara e suas expressões.
 
 ## Adicionar uma lição ou um idioma
 

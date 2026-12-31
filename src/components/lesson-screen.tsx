@@ -8,7 +8,8 @@ import { finishLesson, hearts, isUnlocked, lessonXp, streak } from "@/lib/progre
 import { speak, useHasVoice } from "@/lib/speech";
 import { updateProgress, useProgress } from "@/lib/store";
 import { plural } from "./home";
-import { CloseIcon, SpeakerIcon } from "./icons";
+import { BoltIcon, CloseIcon, FlameIcon, SpeakerIcon } from "./icons";
+import { Mascot } from "./mascot";
 import { OutOfHearts, Player } from "./player";
 import { Tile } from "./tile";
 
@@ -22,6 +23,7 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
   if (!isUnlocked(progress, orderedIds, lessonId)) {
     return (
       <main className="notice">
+        <Mascot size={150} />
         <h1>“{ref.lesson.title}” ainda está fechada</h1>
         <p>As lições abrem em ordem. Termine a anterior para chegar aqui.</p>
         <Link className="button" href="/">
@@ -34,8 +36,7 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
 }
 
 type Phase =
-  | { name: "tip" | "play" | "broke" }
-  | { name: "result"; mistakes: number; firstTime: boolean };
+  { name: "tip" | "play" | "broke" } | { name: "result"; mistakes: number; firstTime: boolean };
 
 function Lesson({ lessonRef }: { lessonRef: LessonRef }) {
   const { lesson } = lessonRef;
@@ -47,11 +48,7 @@ function Lesson({ lessonRef }: { lessonRef: LessonRef }) {
 
   if (phase.name === "result") {
     return (
-      <LessonResult
-        lessonRef={lessonRef}
-        mistakes={phase.mistakes}
-        firstTime={phase.firstTime}
-      />
+      <LessonResult lessonRef={lessonRef} mistakes={phase.mistakes} firstTime={phase.firstTime} />
     );
   }
 
@@ -93,9 +90,12 @@ function LessonTip({ lessonRef, onStart }: { lessonRef: LessonRef; onStart: () =
       </header>
       <main className="stage-main tip">
         <h1>{lesson.title}</h1>
-        <div className="tip-note">
-          <h2>{lesson.tip.title}</h2>
-          <p>{lesson.tip.body}</p>
+        <div className="speech">
+          <Mascot size={108} />
+          <div className="bubble tip-note">
+            <h2>{lesson.tip.title}</h2>
+            <p>{lesson.tip.body}</p>
+          </div>
         </div>
         <h2>Palavras desta lição</h2>
         <ul className="vocab">
@@ -147,30 +147,29 @@ function LessonResult({
   const motif = activeCourse.units.indexOf(unit);
   const days = progress ? streak(progress, now) : 0;
 
-  const title = !firstTime
-    ? "Lição refeita"
-    : complete
-      ? "Medalhão completo"
-      : "Azulejo pintado";
+  const title = !firstTime ? "Lição refeita" : complete ? "Mural completo" : "Azulejo pintado";
 
   return (
     <div className="stage">
       <main className="stage-main result">
-        <div className="medallion">
-          {unit.lessons.map((l, i) => (
-            <Tile
-              key={l.id}
-              motif={motif}
-              position={i}
-              state={
-                i === indexInUnit && firstTime
-                  ? "painting"
-                  : done.includes(l.id)
-                    ? "painted"
-                    : "locked"
-              }
-            />
-          ))}
+        <div className="prize-scene">
+          <Mascot mood="cheer" size={150} />
+          <div className="mural" data-complete="true">
+            {unit.lessons.map((l, i) => (
+              <Tile
+                key={l.id}
+                motif={motif}
+                position={i}
+                state={
+                  i === indexInUnit && firstTime
+                    ? "painting"
+                    : done.includes(l.id)
+                      ? "painted"
+                      : "locked"
+                }
+              />
+            ))}
+          </div>
         </div>
         <h1>{title}</h1>
         <p>
@@ -182,13 +181,19 @@ function LessonResult({
             : `${plural(mistakes, "erro", "erros")}, e tudo o que você errou volta na revisão.`}
         </p>
         <dl className="score">
-          <div>
+          <div data-tint="bolt">
             <dt>XP ganho</dt>
-            <dd>{lessonXp(mistakes)}</dd>
+            <dd>
+              <BoltIcon size={26} />
+              {lessonXp(mistakes)}
+            </dd>
           </div>
-          <div>
+          <div data-tint="flame">
             <dt>{days === 1 ? "Dia seguido" : "Dias seguidos"}</dt>
-            <dd>{days}</dd>
+            <dd>
+              <FlameIcon size={28} />
+              {days}
+            </dd>
           </div>
         </dl>
       </main>

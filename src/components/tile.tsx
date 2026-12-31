@@ -14,10 +14,10 @@ type Layer =
 
 type Motif = { field: string; layers: Layer[] };
 
-const COBALT = "#1d3fa5";
-const SKY = "#a9c3ef";
-const YOLK = "#f6ba1e";
-const COPPER = "#157a52";
+const COBALT = "#2350d6";
+const SKY = "#a8c4ff";
+const YOLK = "#ffc42e";
+const COPPER = "#12845a";
 const TOMATO = "#cf3b24";
 const WHITE = "#ffffff";
 
@@ -39,7 +39,14 @@ const motifs: Motif[] = [
     field: YOLK,
     layers: [
       { shape: "disc", r: 92, fill: WHITE },
-      { shape: "ray", angles: [0, 15, 30, 45, 60, 75, 90], from: 40, to: 88, width: 13, fill: COBALT },
+      {
+        shape: "ray",
+        angles: [0, 15, 30, 45, 60, 75, 90],
+        from: 40,
+        to: 88,
+        width: 13,
+        fill: COBALT,
+      },
       { shape: "disc", r: 44, fill: COBALT },
       { shape: "disc", r: 37, fill: YOLK },
       { shape: "petal", angles: [0, 30, 60, 90], from: 6, to: 33, width: 10, fill: TOMATO },
@@ -66,7 +73,14 @@ const motifs: Motif[] = [
     layers: [
       { shape: "dot", angles: [0, 18, 36, 54, 72, 90], at: 82, r: 9, fill: YOLK },
       { shape: "dot", angles: [0, 18, 36, 54, 72, 90], at: 82, r: 4, fill: TOMATO },
-      { shape: "petal", angles: [11.25, 33.75, 56.25, 78.75], from: 24, to: 74, width: 15, fill: SKY },
+      {
+        shape: "petal",
+        angles: [11.25, 33.75, 56.25, 78.75],
+        from: 24,
+        to: 74,
+        width: 15,
+        fill: SKY,
+      },
       { shape: "petal", angles: [0, 22.5, 45, 67.5, 90], from: 16, to: 64, width: 13, fill: WHITE },
       { shape: "disc", r: 21, fill: TOMATO },
       { shape: "disc", r: 11, fill: YOLK },
@@ -94,9 +108,7 @@ function petalPath(from: number, to: number, width: number): string {
 
 function Quarter({ motif, sketch }: { motif: Motif; sketch?: boolean }) {
   const paint = (fill: string) =>
-    sketch
-      ? { fill: "none", stroke: "currentColor", strokeWidth: 1.2 }
-      : { fill };
+    sketch ? { fill: "none", stroke: "currentColor", strokeWidth: 1.2 } : { fill };
   return (
     <svg viewBox="0 0 100 100" aria-hidden="true">
       {!sketch && <rect width="100" height="100" fill={motif.field} />}

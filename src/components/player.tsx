@@ -10,7 +10,8 @@ import { updateProgress, useProgress } from "@/lib/store";
 import { missedOnlyEnye, type Verdict } from "@/lib/text";
 import { useNow } from "@/lib/use-now";
 import { Choice, Gap, Match, Tiles, TypeAnswer } from "./exercise-views";
-import { CloseIcon, HeartIcon } from "./icons";
+import { CheckIcon, CloseIcon, HeartIcon } from "./icons";
+import { Mascot, type Mood } from "./mascot";
 
 type Props = {
   exercises: Exercise[];
@@ -121,6 +122,7 @@ export function Player({ exercises, usesHearts = false, onFinish, onOutOfHearts 
   });
 
   const locked = verdict !== null;
+  const mood: Mood = verdict === null ? "calm" : verdict === "wrong" ? "sad" : "cheer";
   const cleared = total - queue.length + (verdict && verdict !== "wrong" ? 1 : 0);
   const why =
     verdict === "wrong" && exercise.kind !== "choice" && exercise.kind !== "match"
@@ -157,17 +159,25 @@ export function Player({ exercises, usesHearts = false, onFinish, onOutOfHearts 
             exercise={exercise}
             value={response}
             verdict={verdict}
+            mood={mood}
             onChange={setResponse}
           />
         )}
         {exercise.kind === "gap" && (
-          <Gap exercise={exercise} value={response} verdict={verdict} onChange={setResponse} />
+          <Gap
+            exercise={exercise}
+            value={response}
+            verdict={verdict}
+            mood={mood}
+            onChange={setResponse}
+          />
         )}
         {exercise.kind === "match" && <Match exercise={exercise} onDone={finishMatch} />}
         {(exercise.kind === "build" || exercise.kind === "listen") && (
           <Tiles
             exercise={exercise}
             locked={locked}
+            mood={mood}
             onChange={setResponse}
             onSkipListening={skipListening}
           />
@@ -177,6 +187,7 @@ export function Player({ exercises, usesHearts = false, onFinish, onOutOfHearts 
             exercise={exercise}
             value={response}
             locked={locked}
+            mood={mood}
             onChange={setResponse}
           />
         )}
@@ -184,6 +195,11 @@ export function Player({ exercises, usesHearts = false, onFinish, onOutOfHearts 
 
       <footer className="stage-foot" data-verdict={verdict ?? undefined}>
         <div className="stage-foot-inner">
+          {verdict && (
+            <span className="verdict-mark">
+              {verdict === "wrong" ? <CloseIcon size={30} /> : <CheckIcon size={30} />}
+            </span>
+          )}
           <div className="feedback" role="status">
             {verdict === "right" && <h2>Certo</h2>}
             {verdict === "accent" && (
@@ -216,11 +232,12 @@ export function Player({ exercises, usesHearts = false, onFinish, onOutOfHearts 
       </footer>
 
       <dialog ref={dialog} className="dialog" aria-labelledby="exit-title">
+        <Mascot mood="sad" size={110} />
         <h2 id="exit-title">Sair agora?</h2>
         <p>Você vai recomeçar do início na próxima vez. O que já respondeu conta para a revisão.</p>
         <form method="dialog">
           <button className="button">Ficar</button>
-          <Link className="button button-quiet" href="/">
+          <Link className="button button-white" href="/">
             Sair
           </Link>
         </form>
@@ -236,6 +253,7 @@ export function OutOfHearts() {
   const canPractice = progress !== null && Object.keys(progress.items).length > 0;
   return (
     <main className="notice">
+      <Mascot mood="sad" size={150} />
       <h1>Suas vidas acabaram</h1>
       <p>
         {canPractice && "Uma revisão curta devolve uma vida na hora. "}
@@ -247,7 +265,7 @@ export function OutOfHearts() {
             Praticar e ganhar uma vida
           </Link>
         )}
-        <Link className="button button-quiet" href="/">
+        <Link className="button button-white" href="/">
           Voltar às lições
         </Link>
       </div>

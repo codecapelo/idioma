@@ -15,6 +15,7 @@ import {
 import { updateProgress, useProgress } from "@/lib/store";
 import { plural } from "./home";
 import { HeartIcon } from "./icons";
+import { Mascot } from "./mascot";
 import { Player } from "./player";
 
 export function PracticeScreen() {
@@ -33,6 +34,7 @@ function Practice({ initial }: { initial: Progress }) {
   if (exercises.length === 0) {
     return (
       <main className="notice">
+        <Mascot size={150} />
         <h1>Ainda não há o que praticar</h1>
         <p>A revisão usa palavras e frases que você já viu. Comece pela primeira lição.</p>
         <Link className="button" href="/">
@@ -46,6 +48,7 @@ function Practice({ initial }: { initial: Progress }) {
     return (
       <div className="stage">
         <main className="stage-main result">
+          <Mascot mood="cheer" size={170} />
           <div className="lives" aria-hidden="true">
             {Array.from({ length: MAX_HEARTS }, (_, i) => (
               <span key={i} data-full={i < result.lives}>

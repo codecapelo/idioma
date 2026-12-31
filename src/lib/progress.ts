@@ -12,22 +12,33 @@ const INTERVALS = [0, 1, 3, 7, 14, 30];
 export type Memory = { level: number; due: number };
 
 export type Progress = {
+  /** Identifica este aparelho na contagem de XP. Muda quando o progresso é zerado. */
+  device: string;
   done: string[];
-  /** XP por dia local, no formato AAAA-MM-DD. A sequência de dias sai daqui. */
-  days: Record<string, number>;
+  /**
+   * XP por dia local (AAAA-MM-DD) e por aparelho. Cada aparelho só aumenta o
+   * próprio número; assim dá para juntar dois aparelhos sem perder nem dobrar XP.
+   */
+  days: Record<string, Record<string, number>>;
   hearts: number;
   /** Momento a partir do qual conta a recuperação da próxima vida. */
   heartsAt: number;
+  /** Última vez que as vidas mudaram; na fusão, vale a mudança mais recente. */
+  heartsRev: number;
   items: Record<string, Memory>;
 };
 
-export const initialProgress: Progress = {
-  done: [],
-  days: {},
-  hearts: MAX_HEARTS,
-  heartsAt: 0,
-  items: {},
-};
+export function newProgress(device: string): Progress {
+  return {
+    device,
+    done: [],
+    days: {},
+    hearts: MAX_HEARTS,
+    heartsAt: 0,
+    heartsRev: 0,
+    items: {},
+  };
+}
 
 export function dayKey(time: number): string {
   const d = new Date(time);
@@ -36,11 +47,15 @@ export function dayKey(time: number): string {
 }
 
 export function totalXp(p: Progress): number {
-  return Object.values(p.days).reduce((sum, xp) => sum + xp, 0);
+  return Object.keys(p.days).reduce((sum, day) => sum + xpOn(p, day), 0);
+}
+
+function xpOn(p: Progress, day: string): number {
+  return Object.values(p.days[day] ?? {}).reduce((sum, xp) => sum + xp, 0);
 }
 
 export function xpToday(p: Progress, now: number): number {
-  return p.days[dayKey(now)] ?? 0;
+  return xpOn(p, dayKey(now));
 }
 
 /** Dias seguidos com XP. Hoje ainda sem estudo não quebra a sequência. */
@@ -48,9 +63,9 @@ export function streak(p: Progress, now: number): number {
   // Meio-dia evita pular ou repetir um dia na mudança de horário de verão.
   const day = new Date(now);
   day.setHours(12, 0, 0, 0);
-  if (!p.days[dayKey(day.getTime())]) day.setDate(day.getDate() - 1);
+  if (!xpOn(p, dayKey(day.getTime()))) day.setDate(day.getDate() - 1);
   let count = 0;
-  while (p.days[dayKey(day.getTime())]) {
+  while (xpOn(p, dayKey(day.getTime()))) {
     count++;
     day.setDate(day.getDate() - 1);
   }
@@ -73,7 +88,7 @@ function setHearts(p: Progress, value: number, now: number): Progress {
   // Preserva a fração de tempo já esperada, a menos que estivesse cheio.
   const heartsAt =
     current >= MAX_HEARTS ? now : now - (Math.max(0, now - p.heartsAt) % HEART_MS);
-  return { ...p, hearts: Math.min(MAX_HEARTS, Math.max(0, value)), heartsAt };
+  return { ...p, hearts: Math.min(MAX_HEARTS, Math.max(0, value)), heartsAt, heartsRev: now };
 }
 
 export function loseHeart(p: Progress, now: number): Progress {
@@ -119,7 +134,11 @@ export function dueCount(p: Progress, now: number): number {
 
 function addXp(p: Progress, xp: number, now: number): Progress {
   const key = dayKey(now);
-  return { ...p, days: { ...p.days, [key]: (p.days[key] ?? 0) + xp } };
+  const day = p.days[key] ?? {};
+  return {
+    ...p,
+    days: { ...p.days, [key]: { ...day, [p.device]: (day[p.device] ?? 0) + xp } },
+  };
 }
 
 export function lessonXp(mistakes: number): number {
@@ -150,24 +169,119 @@ export function isUnlocked(p: Progress, orderedIds: string[], id: string): boole
   return p.done.includes(id) || currentLessonId(p, orderedIds) === id;
 }
 
-/** Lê o que estava salvo; qualquer coisa fora do formato volta ao início. */
-export function parseProgress(raw: string | null): Progress {
-  if (!raw) return initialProgress;
-  try {
-    const data = JSON.parse(raw) as Partial<Progress> | null;
-    const isRecord = (v: unknown) => typeof v === "object" && v !== null && !Array.isArray(v);
-    if (
-      !data ||
-      !Array.isArray(data.done) ||
-      !isRecord(data.days) ||
-      !isRecord(data.items) ||
-      !Number.isFinite(data.hearts) ||
-      !Number.isFinite(data.heartsAt)
-    ) {
-      return initialProgress;
+/** Quando o item foi respondido pela última vez, deduzido da data de revisão. */
+function answeredAt(memory: Memory): number {
+  return memory.due - INTERVALS[memory.level] * DAY_MS;
+}
+
+function newerMemory(a: Memory | undefined, b: Memory): Memory {
+  if (!a) return b;
+  const diff = answeredAt(a) - answeredAt(b);
+  if (diff !== 0) return diff > 0 ? a : b;
+  // Mesmo instante: fica o menos dominado, para revisar de novo.
+  return a.level <= b.level ? a : b;
+}
+
+/**
+ * Junta o progresso de dois aparelhos. A ordem e a repetição não mudam o
+ * resultado, então sincronizar de novo depois de uma falha é sempre seguro.
+ * O aparelho e a ordem das listas vêm de `local`.
+ */
+export function mergeProgress(local: Progress, other: Progress): Progress {
+  const days = { ...local.days };
+  for (const [day, counts] of Object.entries(other.days)) {
+    const merged = { ...days[day] };
+    for (const [device, xp] of Object.entries(counts)) {
+      merged[device] = Math.max(merged[device] ?? 0, xp);
     }
-    return data as Progress;
-  } catch {
-    return initialProgress;
+    days[day] = merged;
   }
+
+  const items = { ...local.items };
+  for (const [id, memory] of Object.entries(other.items)) {
+    items[id] = newerMemory(items[id], memory);
+  }
+
+  const otherHearts =
+    other.heartsRev > local.heartsRev ||
+    (other.heartsRev === local.heartsRev &&
+      (other.hearts < local.hearts ||
+        (other.hearts === local.hearts && other.heartsAt > local.heartsAt)));
+  const { hearts, heartsAt, heartsRev } = otherHearts ? other : local;
+
+  return {
+    device: local.device,
+    done: [...new Set([...local.done, ...other.done])],
+    days,
+    hearts,
+    heartsAt,
+    heartsRev,
+    items,
+  };
+}
+
+const DEVICE = /^[a-z0-9-]{1,40}$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const LESSON = /^[a-z0-9-]{1,60}$/;
+const ITEM = /^[a-z0-9-]{1,60}:[ws]\d{1,3}$/;
+const MAX_ITEMS = 20_000;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isCount = (value: unknown): value is number =>
+  Number.isSafeInteger(value) && (value as number) >= 0;
+
+/**
+ * Lê um progresso que veio de fora (armazenamento ou rede). Entradas inválidas
+ * são descartadas; se o formato geral estiver errado, devolve null.
+ */
+export function readProgress(data: unknown, device: string, now: number): Progress | null {
+  if (
+    !isRecord(data) ||
+    !Array.isArray(data.done) ||
+    !isRecord(data.days) ||
+    !isRecord(data.items) ||
+    !isCount(data.hearts) ||
+    !isCount(data.heartsAt)
+  ) {
+    return null;
+  }
+
+  const own =
+    typeof data.device === "string" && DEVICE.test(data.device) ? data.device : device;
+
+  const days: Progress["days"] = {};
+  for (const [day, value] of Object.entries(data.days).slice(0, MAX_ITEMS)) {
+    if (!DAY.test(day)) continue;
+    // A primeira versão guardava só o total do dia.
+    const counts = isRecord(value) ? value : { [own]: value };
+    const valid = Object.entries(counts).filter(
+      (entry): entry is [string, number] => DEVICE.test(entry[0]) && isCount(entry[1]),
+    );
+    if (valid.length > 0) days[day] = Object.fromEntries(valid);
+  }
+
+  const items: Progress["items"] = {};
+  for (const [id, value] of Object.entries(data.items).slice(0, MAX_ITEMS)) {
+    if (!ITEM.test(id) || !isRecord(value)) continue;
+    const { level, due } = value;
+    if (!isCount(level) || level >= INTERVALS.length || !isCount(due)) continue;
+    items[id] = { level, due };
+  }
+
+  return {
+    device: own,
+    done: [
+      ...new Set(
+        data.done.filter((id): id is string => typeof id === "string" && LESSON.test(id)),
+      ),
+    ].slice(0, MAX_ITEMS),
+    days,
+    hearts: Math.min(MAX_HEARTS, data.hearts),
+    // Um relógio adiantado não pode travar as vidas para sempre.
+    heartsAt: Math.min(data.heartsAt, now),
+    heartsRev: Math.min(isCount(data.heartsRev) ? data.heartsRev : data.heartsAt, now),
+    items,
+  };
 }

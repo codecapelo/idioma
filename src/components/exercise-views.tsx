@@ -6,6 +6,7 @@ import type { Exercise } from "@/lib/exercises";
 import { speak, useHasVoice } from "@/lib/speech";
 import type { Verdict } from "@/lib/text";
 import { SpeakerIcon } from "./icons";
+import { Speech, type Mood } from "./mascot";
 
 type Of<K extends Exercise["kind"]> = Extract<Exercise, { kind: K }>;
 
@@ -66,11 +67,13 @@ export function Choice({
   exercise,
   value,
   verdict,
+  mood,
   onChange,
 }: {
   exercise: Of<"choice">;
   value: string;
   verdict: Verdict | null;
+  mood: Mood;
   onChange: (value: string) => void;
 }) {
   const hasVoice = useHasVoice();
@@ -84,10 +87,12 @@ export function Choice({
   return (
     <>
       <h1 className="ask">{fromPt ? `Como se diz em ${targetName}?` : "O que quer dizer?"}</h1>
-      <p className="prompt" lang={fromPt ? undefined : target}>
-        {shown}
-        {!fromPt && hasVoice && <SpeakButton text={shown} />}
-      </p>
+      <Speech mood={mood}>
+        <p className="prompt" lang={fromPt ? undefined : target}>
+          {!fromPt && hasVoice && <SpeakButton text={shown} />}
+          {shown}
+        </p>
+      </Speech>
       <Options
         options={exercise.options}
         answer={exercise.answer}
@@ -119,25 +124,29 @@ export function Gap({
   exercise,
   value,
   verdict,
+  mood,
   onChange,
 }: {
   exercise: Of<"gap">;
   value: string;
   verdict: Verdict | null;
+  mood: Mood;
   onChange: (value: string) => void;
 }) {
   const filled = exercise.capitalized ? value.charAt(0).toUpperCase() + value.slice(1) : value;
   return (
     <>
       <h1 className="ask">Complete a frase</h1>
-      <p className="prompt" lang={target}>
-        {exercise.before}
-        <span className="blank" data-filled={value !== ""}>
-          {filled || <span className="sr-only">lacuna</span>}
-        </span>
-        {exercise.after}
-      </p>
-      <p className="translation">{exercise.sentence.pt}</p>
+      <Speech mood={mood}>
+        <p className="prompt" lang={target}>
+          {exercise.before}
+          <span className="blank" data-filled={value !== ""}>
+            {filled || <span className="sr-only">lacuna</span>}
+          </span>
+          {exercise.after}
+        </p>
+        <p className="translation">{exercise.sentence.pt}</p>
+      </Speech>
       <Options
         options={exercise.options}
         answer={exercise.sentence.gap}
@@ -230,11 +239,13 @@ export function Match({
 export function Tiles({
   exercise,
   locked,
+  mood,
   onChange,
   onSkipListening,
 }: {
   exercise: Of<"build" | "listen">;
   locked: boolean;
+  mood: Mood;
   onChange: (value: string) => void;
   onSkipListening: () => void;
 }) {
@@ -257,27 +268,33 @@ export function Tiles({
       <h1 className="ask">
         {listening ? "Monte a frase que você ouvir" : `Monte a frase em ${targetName}`}
       </h1>
-      {!listening && <p className="prompt">{pt}</p>}
+      {!listening && (
+        <Speech mood={mood}>
+          <p className="prompt">{pt}</p>
+        </Speech>
+      )}
       {listening && hasVoice && (
-        <div className="listen" data-own-enter>
-          <button
-            type="button"
-            className="listen-main"
-            aria-label="Ouvir de novo"
-            onMouseDown={keepFocus}
-            onClick={() => speak(sentence)}
-          >
-            <SpeakerIcon size={40} />
-          </button>
-          <button
-            type="button"
-            className="button button-quiet"
-            onMouseDown={keepFocus}
-            onClick={() => speak(sentence, 0.6)}
-          >
-            Ouvir devagar
-          </button>
-        </div>
+        <Speech mood={mood}>
+          <div className="listen" data-own-enter>
+            <button
+              type="button"
+              className="listen-main"
+              aria-label="Ouvir de novo"
+              onMouseDown={keepFocus}
+              onClick={() => speak(sentence)}
+            >
+              <SpeakerIcon size={40} />
+            </button>
+            <button
+              type="button"
+              className="button button-white"
+              onMouseDown={keepFocus}
+              onClick={() => speak(sentence, 0.6)}
+            >
+              Ouvir devagar
+            </button>
+          </div>
+        </Speech>
       )}
       {listening && !hasVoice && (
         <p className="translation">
@@ -336,11 +353,13 @@ export function TypeAnswer({
   exercise,
   value,
   locked,
+  mood,
   onChange,
 }: {
   exercise: Of<"type">;
   value: string;
   locked: boolean;
+  mood: Mood;
   onChange: (value: string) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -355,7 +374,9 @@ export function TypeAnswer({
   return (
     <>
       <h1 className="ask">Escreva em {targetName}</h1>
-      <p className="prompt">{exercise.sentence.pt}</p>
+      <Speech mood={mood}>
+        <p className="prompt">{exercise.sentence.pt}</p>
+      </Speech>
       <input
         ref={input}
         className="field"
