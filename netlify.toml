@@ -4,3 +4,8 @@
 
 [build.environment]
   NODE_VERSION = "22"
+
+# Cria as rotas de servidor. Sem esta linha, o build na nuvem publica só os arquivos e o site
+# inteiro responde 404. Sem versão fixa, para acompanhar o Next.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

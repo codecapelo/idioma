@@ -55,18 +55,23 @@ test("repetição espaçada: sobe só na hora certa e volta ao zero no erro", ()
   assert.equal(P.dueCount(p, t + day), 1);
 });
 
-test("lições: libera em ordem e não duplica ao refazer", () => {
-  const ids = ["a", "b", "c"];
+test("lições: refazer não duplica", () => {
   let p = fresh;
-  assert.equal(P.isUnlocked(p, ids, "a"), true);
-  assert.equal(P.isUnlocked(p, ids, "b"), false);
   p = P.finishLesson(p, "a", 0, at(1));
   p = P.finishLesson(p, "a", 2, at(1));
   assert.deepEqual(p.done, ["a"]);
   assert.equal(P.totalXp(p), 25);
-  assert.equal(P.isUnlocked(p, ids, "a"), true);
-  assert.equal(P.isUnlocked(p, ids, "b"), true);
-  assert.equal(P.isUnlocked(p, ids, "c"), false);
+});
+
+test("lição sugerida: segue de onde a pessoa parou e volta às que pulou", () => {
+  const ids = ["a", "b", "c", "d"];
+  const after = (...done: string[]) => P.currentLessonId({ ...fresh, done }, ids);
+  assert.equal(after(), "a");
+  assert.equal(after("a"), "b");
+  assert.equal(after("c"), "d");
+  assert.equal(after("c", "d"), "a");
+  assert.equal(after("a", "b", "c", "d"), undefined);
+  assert.equal(after("lição-antiga"), "a");
 });
 
 test("leitura: formato errado é recusado, entradas ruins são descartadas", () => {

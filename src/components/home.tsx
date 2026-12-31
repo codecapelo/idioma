@@ -20,10 +20,11 @@ import {
 } from "@/lib/progress";
 import { useProgress } from "@/lib/store";
 import { useNow } from "@/lib/use-now";
-import { ArrowIcon, BoltIcon, CheckIcon, FlameIcon, HeartIcon, LockIcon, StarIcon } from "./icons";
-import { MascotScene, type Scene } from "./mascot";
+import { ArrowIcon, BoltIcon, CheckIcon, FlameIcon, GuideIcon, HeartIcon, StarIcon } from "./icons";
+import { MascotScene } from "./mascot";
 import { Shell } from "./shell";
 import { Tile } from "./tile";
+import { unitAnchor, unitLook } from "./unit-look";
 
 const orderedIds = listLessons(activeCourse).map((ref) => ref.lesson.id);
 
@@ -59,6 +60,7 @@ function Learn({
       <div className="rail">
         <Stats progress={progress} now={now} />
         <Goal progress={progress} now={now} />
+        <UnitPicker done={progress.done} />
         <Review progress={progress} now={now} />
         {accounts && <SaveInvite />}
       </div>
@@ -111,6 +113,30 @@ function Goal({ progress, now }: { progress: Progress; now: number }) {
   );
 }
 
+/** Atalho para qualquer unidade; o mural em miniatura mostra quanto dela já foi feito. */
+function UnitPicker({ done }: { done: string[] }) {
+  return (
+    <nav className="unit-picker" aria-label="Unidades">
+      {activeCourse.units.map((unit, index) => {
+        const painted = unit.lessons.filter((lesson) => done.includes(lesson.id)).length;
+        return (
+          <a key={unit.id} href={`#${unitAnchor(unit.id)}`} data-tint={unitLook(index).tint}>
+            <span className="mini-mural" aria-hidden="true">
+              {unit.lessons.map((lesson) => (
+                <i key={lesson.id} data-on={done.includes(lesson.id)} />
+              ))}
+            </span>
+            {unit.title}
+            <span className="sr-only">
+              , {painted} de {unit.lessons.length} lições feitas
+            </span>
+          </a>
+        );
+      })}
+    </nav>
+  );
+}
+
 function Review({ progress, now }: { progress: Progress; now: number }) {
   const due = dueCount(progress, now);
   if (Object.keys(progress.items).length === 0) return null;
@@ -143,8 +169,6 @@ function SaveInvite() {
   );
 }
 
-const TINTS = ["cobalt", "tomato", "copper", "bougainvillea"];
-const SCENES: Scene[] = ["wave", "coffee", "family", "map"];
 /** Curva da trilha, em relação ao centro. Unidades alternadas espelham. */
 const CURVE = [0, 4.5, 3, -2.5];
 
@@ -223,12 +247,12 @@ function BackToCurrent({ current }: { current: string }) {
   );
 }
 
-type StepState = "done" | "current" | "locked";
+type StepState = "done" | "current" | "open";
 
 const STATE_LABEL: Record<StepState, string> = {
   done: ", concluída",
   current: ", próxima lição",
-  locked: ", ainda fechada",
+  open: "",
 };
 
 function UnitSection({
@@ -246,27 +270,42 @@ function UnitSection({
   open: string | null;
   onToggle: (id: string) => void;
 }) {
+  const anchor = unitAnchor(unit.id);
+  const section = useRef<HTMLElement>(null);
   const currentStep = useRef<HTMLLIElement>(null);
   const total = unit.lessons.length;
   const painted = unit.lessons.filter((lesson) => done.includes(lesson.id)).length;
   const complete = painted === total;
   const side = index % 2 === 0 ? 1 : -1;
-  const reached = painted > 0 || unit.lessons.some((lesson) => lesson.id === current);
+  const { tint, scene } = unitLook(index);
 
   // Quem já avançou volta para onde parou; se a lição já está à vista, nada se mexe.
+  // Um endereço com unidade, como o do guia, tem preferência.
   useEffect(() => {
-    currentStep.current?.scrollIntoView({ block: index > 0 ? "center" : "nearest" });
-  }, [index]);
+    if (location.hash === `#${anchor}`) section.current?.scrollIntoView();
+    else if (!location.hash) {
+      currentStep.current?.scrollIntoView({ block: index > 0 ? "center" : "nearest" });
+    }
+  }, [index, anchor]);
 
   return (
     <section
       className="unit"
-      data-tint={TINTS[index % TINTS.length]}
+      id={anchor}
+      ref={section}
+      data-tint={tint}
       aria-labelledby={`unit-${unit.id}`}
     >
       <header className="unit-banner">
-        <h2 id={`unit-${unit.id}`}>{unit.title}</h2>
-        <p>{unit.description}</p>
+        <div>
+          <h2 id={`unit-${unit.id}`}>{unit.title}</h2>
+          <p>{unit.description}</p>
+        </div>
+        <Link className="guide-link" href={`/guia/${unit.id}`}>
+          <GuideIcon size={26} />
+          Guia
+          <span className="sr-only"> de {unit.title}</span>
+        </Link>
       </header>
       <ol className="path">
         {unit.lessons.map((lesson, i) => {
@@ -274,7 +313,7 @@ function UnitSection({
             ? "done"
             : lesson.id === current
               ? "current"
-              : "locked";
+              : "open";
           const isOpen = open === lesson.id;
           return (
             <li
@@ -295,8 +334,7 @@ function UnitSection({
                 {state === "current" && !isOpen && <span className="step-call">Começar</span>}
                 <span className="step-button">
                   {state === "done" && <CheckIcon size={38} />}
-                  {state === "current" && <StarIcon size={40} />}
-                  {state === "locked" && <LockIcon size={34} />}
+                  {state !== "done" && <StarIcon size={40} />}
                 </span>
                 <span className="step-label">
                   {lesson.title}
@@ -328,8 +366,8 @@ function UnitSection({
                 : "Cada lição pinta um azulejo"}
           </p>
         </li>
-        <li className="path-mascot" data-side={side} data-asleep={!reached} aria-hidden="true">
-          <MascotScene scene={SCENES[index % SCENES.length]} />
+        <li className="path-mascot" data-side={side} aria-hidden="true">
+          <MascotScene scene={scene} />
         </li>
       </ol>
     </section>
@@ -352,16 +390,10 @@ function StepCard({
   return (
     <div className="step-card" data-state={state} ref={card}>
       <h3>{lesson.title}</h3>
-      {state === "locked" ? (
-        <p>Termine as lições anteriores para abrir esta.</p>
-      ) : (
-        <>
-          <p>{state === "done" ? `${position}, concluída` : position}</p>
-          <Link className="button" href={`/licao/${lesson.id}`}>
-            {state === "done" ? "Refazer" : "Começar"} e ganhar {LESSON_XP} XP
-          </Link>
-        </>
-      )}
+      <p>{state === "done" ? `${position}, concluída` : position}</p>
+      <Link className="button" href={`/licao/${lesson.id}`}>
+        {state === "done" ? "Refazer" : "Começar"} e ganhar {LESSON_XP} XP
+      </Link>
     </div>
   );
 }

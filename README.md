@@ -21,7 +21,7 @@ progresso passa a acompanhar a conta.
 2. No Neon Auth, mantenha e-mail e senha habilitado com verificação obrigatória. O app não
    oferece senha, mas desligar essa opção desliga também o login por código.
 3. Preencha `.env.local` com as três variáveis.
-4. Ao publicar, inclua o endereço do site nos domínios confiáveis do Neon Auth.
+4. Ao publicar, cadastre as três no Netlify e inclua o endereço do site nos domínios confiáveis do Neon Auth.
 
 O remetente padrão do Neon é compartilhado e tem limite de envios. Para abrir ao público,
 configure um SMTP próprio.
@@ -38,7 +38,13 @@ sem perder nem dobrar XP, e o servidor nunca sobrescreve sem fundir antes.
 - `src/lib/sync.ts`: envia e recebe o progresso da conta.
 - `src/app/api/progress/route.ts`: confere a sessão e salva só na linha de quem entrou.
 - `src/components/tile.tsx`: o desenho dos azulejos, um motivo por unidade.
+- `src/components/guide-screen.tsx`: o guia de cada unidade, montado com o conteúdo das lições.
 - `src/components/mascot.tsx`: a capivara, suas expressões e a cena de cada unidade.
+
+## Publicar
+
+Cada envio ao `main` publica o site no Netlify. O adaptador do Next.js está declarado em
+`netlify.toml`.
 
 ## Adicionar uma lição ou um idioma
 

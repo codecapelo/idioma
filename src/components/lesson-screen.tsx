@@ -2,36 +2,22 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { activeCourse, findLesson, listLessons, type LessonRef } from "@/courses";
+import { activeCourse, findLesson, type LessonRef } from "@/courses";
 import { buildLesson } from "@/lib/exercises";
-import { finishLesson, hearts, isUnlocked, lessonXp, streak } from "@/lib/progress";
-import { speak, useHasVoice } from "@/lib/speech";
+import { finishLesson, hearts, lessonXp, streak } from "@/lib/progress";
 import { updateProgress, useProgress } from "@/lib/store";
 import { plural } from "./home";
-import { BoltIcon, CloseIcon, FlameIcon, SpeakerIcon } from "./icons";
+import { BoltIcon, CloseIcon, FlameIcon } from "./icons";
 import { Mascot } from "./mascot";
 import { OutOfHearts, Player } from "./player";
 import { Tile } from "./tile";
-
-const orderedIds = listLessons(activeCourse).map((ref) => ref.lesson.id);
+import { Vocab } from "./vocab";
 
 export function LessonScreen({ lessonId }: { lessonId: string }) {
   const progress = useProgress();
   const ref = findLesson(activeCourse, lessonId);
   if (!progress || !ref) return <div className="loading" aria-busy="true" />;
 
-  if (!isUnlocked(progress, orderedIds, lessonId)) {
-    return (
-      <main className="notice">
-        <Mascot size={150} />
-        <h1>“{ref.lesson.title}” ainda está fechada</h1>
-        <p>As lições abrem em ordem. Termine a anterior para chegar aqui.</p>
-        <Link className="button" href="/">
-          Ver as lições
-        </Link>
-      </main>
-    );
-  }
   return <Lesson lessonRef={ref} />;
 }
 
@@ -80,7 +66,6 @@ function Lesson({ lessonRef }: { lessonRef: LessonRef }) {
 
 function LessonTip({ lessonRef, onStart }: { lessonRef: LessonRef; onStart: () => void }) {
   const { lesson } = lessonRef;
-  const hasVoice = useHasVoice();
   return (
     <div className="stage">
       <header className="stage-top">
@@ -98,26 +83,7 @@ function LessonTip({ lessonRef, onStart }: { lessonRef: LessonRef; onStart: () =
           </div>
         </div>
         <h2>Palavras desta lição</h2>
-        <ul className="vocab">
-          {lesson.words.map((word) => (
-            <li key={word.target}>
-              <span>
-                <b lang={activeCourse.id}>{word.target}</b>
-                <span>{word.pt}</span>
-              </span>
-              {hasVoice && (
-                <button
-                  type="button"
-                  className="icon-button"
-                  onClick={() => speak(word.target)}
-                  aria-label={`Ouvir “${word.target}”`}
-                >
-                  <SpeakerIcon />
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
+        <Vocab words={lesson.words} />
       </main>
       <footer className="stage-foot">
         <div className="stage-foot-inner">

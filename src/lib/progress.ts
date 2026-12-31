@@ -86,8 +86,7 @@ export function nextHeartIn(p: Progress, now: number): number | null {
 function setHearts(p: Progress, value: number, now: number): Progress {
   const current = hearts(p, now);
   // Preserva a fração de tempo já esperada, a menos que estivesse cheio.
-  const heartsAt =
-    current >= MAX_HEARTS ? now : now - (Math.max(0, now - p.heartsAt) % HEART_MS);
+  const heartsAt = current >= MAX_HEARTS ? now : now - (Math.max(0, now - p.heartsAt) % HEART_MS);
   return { ...p, hearts: Math.min(MAX_HEARTS, Math.max(0, value)), heartsAt, heartsRev: now };
 }
 
@@ -96,12 +95,7 @@ export function loseHeart(p: Progress, now: number): Progress {
 }
 
 /** Registra um acerto ou erro na repetição espaçada. */
-export function recordAnswer(
-  p: Progress,
-  itemId: string,
-  correct: boolean,
-  now: number,
-): Progress {
+export function recordAnswer(p: Progress, itemId: string, correct: boolean, now: number): Progress {
   const previous = p.items[itemId];
   if (!correct) {
     return { ...p, items: { ...p.items, [itemId]: { level: 0, due: now } } };
@@ -160,13 +154,15 @@ export function finishPractice(p: Progress, now: number): Progress {
   return addXp(setHearts(p, hearts(p, now) + 1, now), PRACTICE_XP, now);
 }
 
-/** Primeira lição ainda não feita, na ordem do curso. */
+/**
+ * Lição sugerida: a próxima ainda não feita depois da última concluída. Todas ficam abertas,
+ * então quem pula para outra unidade segue dali; no fim, voltam as que ficaram para trás.
+ */
 export function currentLessonId(p: Progress, orderedIds: string[]): string | undefined {
-  return orderedIds.find((id) => !p.done.includes(id));
-}
-
-export function isUnlocked(p: Progress, orderedIds: string[], id: string): boolean {
-  return p.done.includes(id) || currentLessonId(p, orderedIds) === id;
+  const next = orderedIds.indexOf(p.done.at(-1) ?? "") + 1;
+  return [...orderedIds.slice(next), ...orderedIds.slice(0, next)].find(
+    (id) => !p.done.includes(id),
+  );
 }
 
 /** Quando o item foi respondido pela última vez, deduzido da data de revisão. */
@@ -248,8 +244,7 @@ export function readProgress(data: unknown, device: string, now: number): Progre
     return null;
   }
 
-  const own =
-    typeof data.device === "string" && DEVICE.test(data.device) ? data.device : device;
+  const own = typeof data.device === "string" && DEVICE.test(data.device) ? data.device : device;
 
   const days: Progress["days"] = {};
   for (const [day, value] of Object.entries(data.days).slice(0, MAX_ITEMS)) {
@@ -273,9 +268,7 @@ export function readProgress(data: unknown, device: string, now: number): Progre
   return {
     device: own,
     done: [
-      ...new Set(
-        data.done.filter((id): id is string => typeof id === "string" && LESSON.test(id)),
-      ),
+      ...new Set(data.done.filter((id): id is string => typeof id === "string" && LESSON.test(id))),
     ].slice(0, MAX_ITEMS),
     days,
     hearts: Math.min(MAX_HEARTS, data.hearts),

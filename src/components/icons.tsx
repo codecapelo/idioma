@@ -134,10 +134,11 @@ export const StarIcon = (props: Props) => (
   />
 );
 
-export const LockIcon = (props: Props) => (
+/** Caderno aberto, para o guia. */
+export const GuideIcon = (props: Props) => (
   <Solid
     {...props}
-    d="M7 9V7.5a5 5 0 0 1 10 0V9h.5A2.5 2.5 0 0 1 20 11.5v7a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 18.5v-7A2.5 2.5 0 0 1 6.5 9Zm3 0h4V7.5a2 2 0 1 0-4 0Z"
+    d="M2 5.5A1.5 1.5 0 0 1 3.5 4c3 0 5.6.5 7.5 1.9v13.6C9 18.300 6.500 18 3.500 18A1.500 1.500 0 0 1 2 16.500ZM22 5.500A1.500 1.500 0 0 0 20.500 4c-3 0-5.600.5-7.500 1.900v13.600c2-1.200 4.500-1.500 7.500-1.500a1.500 1.500 0 0 0 1.500-1.500Z"
   />
 );
 
