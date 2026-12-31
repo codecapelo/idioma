@@ -152,12 +152,11 @@ async function recordPhrases(batch: string[]): Promise<Map<string, string>> {
   for (const [i, text] of batch.entries()) {
     const first = words[at];
     const last = words[at + sizes[i] - 1];
-    const before = words[at - 1]?.end ?? 0;
-    const after = words[at + sizes[i]]?.start;
+    // O fim da última palavra já inclui a pausa, e o corte tira o silêncio das pontas.
+    const from = Math.max(0, first.start - 0.04);
+    const to = words[at + sizes[i]] ? last.end : undefined;
     at += sizes[i];
-    if ((i > 0 && first.start - before < 0.12) || (after && after - last.end < 0.12)) continue;
-    const from = Math.max(before && before + 0.03, first.start - 0.1);
-    const clip = cut(file, from, after ? Math.min(after - 0.03, last.end + 0.25) : undefined);
+    const clip = cut(file, from, to);
     clips.push({ text, clip });
   }
   if (clips.length === 0) return good;
