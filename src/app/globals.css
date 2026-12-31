@@ -531,7 +531,8 @@ a.step:active .step-button {
 
 .path-mascot {
   position: absolute;
-  top: 10.5rem;
+  /* Abaixo do nome da primeira lição, no vão que a curva abre. */
+  top: 12.25rem;
   left: max(0rem, 50% - 12.5rem);
 }
 
@@ -703,11 +704,11 @@ a.step:active .step-button {
   }
 
   .path-mascot {
-    left: 4rem;
+    left: max(0rem, 50% - 15rem);
   }
 
   .path-mascot[data-side="-1"] {
-    right: 4rem;
+    right: max(0rem, 50% - 15rem);
   }
 }
 
