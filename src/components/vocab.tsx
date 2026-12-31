@@ -2,12 +2,10 @@
 
 import { activeCourse } from "@/courses";
 import type { Word } from "@/courses/types";
-import { speak, useHasVoice } from "@/lib/speech";
+import { speak } from "@/lib/speech";
 import { SpeakerIcon } from "./icons";
 
-/** Some quando o aparelho não tem voz no idioma. */
 export function ListenButton({ text }: { text: string }) {
-  if (!useHasVoice()) return null;
   return (
     <button
       type="button"

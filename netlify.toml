@@ -9,3 +9,9 @@
 # inteiro responde 404. Sem versão fixa, para acompanhar o Next.
 [[plugins]]
   package = "@netlify/plugin-nextjs"
+
+# As gravações quase não mudam: uma semana guardadas no aparelho evita baixar de novo.
+[[headers]]
+  for = "/audio/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"

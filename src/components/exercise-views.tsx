@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { activeCourse } from "@/courses";
 import type { Exercise } from "@/lib/exercises";
-import { speak, useHasVoice } from "@/lib/speech";
+import { speak } from "@/lib/speech";
 import type { Verdict } from "@/lib/text";
 import { SpeakerIcon } from "./icons";
 import { Speech, type Mood } from "./mascot";
@@ -76,7 +76,6 @@ export function Choice({
   mood: Mood;
   onChange: (value: string) => void;
 }) {
-  const hasVoice = useHasVoice();
   const fromPt = exercise.from === "pt";
   const shown = fromPt ? exercise.word.pt : exercise.word.target;
 
@@ -89,7 +88,7 @@ export function Choice({
       <h1 className="ask">{fromPt ? `Como se diz em ${targetName}?` : "O que quer dizer?"}</h1>
       <Speech mood={mood}>
         <p className="prompt" lang={fromPt ? undefined : target}>
-          {!fromPt && hasVoice && <SpeakButton text={shown} />}
+          {!fromPt && <SpeakButton text={shown} />}
           {shown}
         </p>
       </Speech>
@@ -249,14 +248,13 @@ export function Tiles({
   onChange: (value: string) => void;
   onSkipListening: () => void;
 }) {
-  const hasVoice = useHasVoice();
   const [chosen, setChosen] = useState<number[]>([]);
   const listening = exercise.kind === "listen";
   const { target: sentence, pt } = exercise.sentence;
 
   useEffect(() => {
-    if (listening && hasVoice) speak(sentence);
-  }, [listening, hasVoice, sentence]);
+    if (listening) speak(sentence);
+  }, [listening, sentence]);
 
   function update(next: number[]) {
     setChosen(next);
@@ -273,7 +271,7 @@ export function Tiles({
           <p className="prompt">{pt}</p>
         </Speech>
       )}
-      {listening && hasVoice && (
+      {listening && (
         <Speech mood={mood}>
           <div className="listen" data-own-enter>
             <button
@@ -289,18 +287,12 @@ export function Tiles({
               type="button"
               className="button button-white"
               onMouseDown={keepFocus}
-              onClick={() => speak(sentence, 0.6)}
+              onClick={() => speak(sentence, { slow: true })}
             >
               Ouvir devagar
             </button>
           </div>
         </Speech>
-      )}
-      {listening && !hasVoice && (
-        <p className="translation">
-          Este aparelho não tem uma voz em {targetName} instalada. Você pode pular os exercícios de
-          escuta.
-        </p>
       )}
 
       <div className="bank" data-own-enter lang={target}>

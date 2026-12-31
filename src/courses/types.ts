@@ -38,7 +38,7 @@ export type Unit = {
 export type Course = {
   id: string;
   name: string;
-  /** Códigos de voz aceitos, em ordem de preferência. */
+  /** Vozes do aparelho usadas quando a gravação não carrega, em ordem de preferência. */
   voices: string[];
   units: Unit[];
 };

@@ -52,5 +52,10 @@ Uma lição tem uma dica, seis palavras e quatro frases; os exercícios são ger
 disso. Para outro idioma, crie um arquivo como `es.ts` e inclua-o em `src/courses/index.ts`.
 O app ainda usa só o primeiro curso da lista: falta a tela de escolha de idioma.
 
-`npm test` confere o conteúdo: lacuna que não existe na frase, opção "errada" que também
+Depois de mudar o curso, rode `npm run audio`: ele grava na voz da Sarah (ElevenLabs, pela
+OpenRouter) o que ainda não tem arquivo em `public/audio`, e outro modelo transcreve cada
+gravação para conferir. Precisa de `OPENROUTER_API_KEY` no `.env.local` e do ffmpeg. O site usa
+só os arquivos prontos; a chave nunca vai para ele.
+
+`npm test` avisa se faltar algum áudio e confere o conteúdo: lacuna que não existe na frase, opção "errada" que também
 estaria certa, peças ambíguas e palavras repetidas.
