@@ -684,7 +684,7 @@ export const section4: Section = {
             s(
               "Encendieron velas para los abuelos",
               "Acenderam velas para os avós",
-              "para|por|de",
+              "para|hasta|de",
               "acenderam avós",
             ),
           ],

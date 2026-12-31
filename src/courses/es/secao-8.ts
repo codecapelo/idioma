@@ -232,7 +232,7 @@ export const section8: Section = {
             s(
               "Puso una denuncia en la comisaría",
               "Fez uma denúncia na delegacia",
-              "puso|hizo|ponió",
+              "puso|dio|ponió",
               "fez delegacia",
               "Denúncia se “põe”: poner una denuncia.",
             ),
@@ -287,7 +287,7 @@ export const section8: Section = {
             s(
               "Votamos por el mismo candidato",
               "Votamos no mesmo candidato",
-              "por|en|a",
+              "por|en|con",
               "mesmo no",
               "Votar por ou votar a, nunca votar en.",
               ["Votamos al mismo candidato"],

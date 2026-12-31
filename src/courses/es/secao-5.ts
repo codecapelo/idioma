@@ -665,7 +665,7 @@ export const section5: Section = {
             s(
               "Está prohibido fumar aquí",
               "É proibido fumar aqui",
-              "está|es|hay",
+              "está|tiene|hay",
               "proibido é",
               "O comum é está prohibido.",
               ["Aquí está prohibido fumar"],

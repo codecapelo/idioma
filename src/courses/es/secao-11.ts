@@ -25,7 +25,7 @@ export const section11: Section = {
             s(
               "A quien madruga, Dios lo ayuda",
               "Deus ajuda quem cedo madruga",
-              "lo|se|la",
+              "lo|se|me",
               "quem cedo",
               undefined,
               ["A quien madruga, Dios le ayuda"],

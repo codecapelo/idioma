@@ -38,7 +38,7 @@ export const section10: Section = {
             s(
               "Este enfoque deja fuera a los jóvenes",
               "Esta abordagem deixa os jovens de fora",
-              "fuera|afuera|fuerte",
+              "fuera|fuerte|fuerza",
               "abordagem deixa",
             ),
             s(
